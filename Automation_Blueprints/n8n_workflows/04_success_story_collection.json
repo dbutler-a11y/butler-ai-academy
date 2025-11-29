@@ -1,0 +1,1047 @@
+{
+  "name": "04 - Success Story Collection & Sharing",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "success-story-trigger",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1a2b3c4d-5e6f-7g8h-9i0j-k1l2m3n4o5p6",
+      "name": "Success Story Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 200],
+      "webhookId": "success-story-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.type }}",
+              "rightValue": "milestone_reached",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2b3c4d5e-6f7g-8h9i-0j1k-l2m3n4o5p6q7",
+      "name": "Check if Milestone",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 400
+            },
+            {
+              "name": "system",
+              "value": "You are a community celebration assistant. Create engaging success story posts that highlight member achievements and inspire others. Focus on the transformation journey, specific results, and motivational messaging. Keep posts between 100-200 words with clear formatting for social sharing."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create a celebration post for: Member {{ $json.body.member_name || 'Anonymous' }} just achieved: {{ $json.body.milestone || 'a major milestone' }}. Their transformation: {{ $json.body.before_state || 'stuck with an idea' }} → {{ $json.body.after_state || 'making real progress' }}. Include: 1) Celebration headline 2) Their journey highlights 3) Specific achievement 4) Inspiration for others 5) Relevant hashtags. Make it authentic and motivational.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3c4d5e6f-7g8h-9i0j-1k2l-m3n4o5p6q7r8",
+      "name": "Generate Success Story (Claude)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 150]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Success_Stories",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Member_Name": "={{ $node['Success Story Webhook'].json.body.member_name || 'Anonymous' }}",
+            "Member_Email": "={{ $node['Success Story Webhook'].json.body.member_email || '' }}",
+            "Milestone_Type": "={{ $node['Success Story Webhook'].json.body.milestone || 'General Achievement' }}",
+            "Before_State": "={{ $node['Success Story Webhook'].json.body.before_state || 'Starting journey' }}",
+            "After_State": "={{ $node['Success Story Webhook'].json.body.after_state || 'Making progress' }}",
+            "Story_Details": "={{ $node['Success Story Webhook'].json.body.story_details || 'Member achieved their goal' }}",
+            "Generated_Post": "={{ $json.content[0].text }}",
+            "Shared_Date": "",
+            "Engagement_Score": "0",
+            "Status": "Generated"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "4d5e6f7g-8h9i-0j1k-2l3m-n4o5p6q7r8s9",
+      "name": "Log to Success Stories Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [800, 150]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "5e6f7g8h-9i0j-1k2l-3m4n-o5p6q7r8s9t0",
+      "name": "Merge Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1000, 200]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{ $node['Generate Success Story (Claude)'].json.content[0].text }}"
+            },
+            {
+              "name": "channel_id",
+              "value": "CELEBRATIONS_CHANNEL_ID"
+            },
+            {
+              "name": "post_type",
+              "value": "celebration"
+            },
+            {
+              "name": "tags",
+              "value": "=[\"success-story\", \"milestone\", \"transformation\"]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6f7g8h9i-0j1k-2l3m-4n5o-p6q7r8s9t0u1",
+      "name": "Post to Skool Community",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 150]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.type }}",
+              "rightValue": "weekly_collection",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7g8h9i0j-1k2l-3m4n-5o6p-q7r8s9t0u1v2",
+      "name": "Check if Weekly Collection",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 400]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "readRows",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "columns": {
+          "specifyColumns": "define",
+          "value": "A:K"
+        },
+        "filters": {},
+        "options": {
+          "rangeDefinition": "detectAutomatically"
+        }
+      },
+      "id": "8h9i0j1k-2l3m-4n5o-6p7q-r8s9t0u1v2w3",
+      "name": "Get Active Members",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 350]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "9i0j1k2l-3m4n-5o6p-7q8r-s9t0u1v2w3x4",
+      "name": "Process Each Member",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [800, 350]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.Last_Activity }}",
+              "rightValue": "={{ DateTime.now().minus({ days: 7 }).toISODate() }}",
+              "operator": {
+                "type": "dateTime",
+                "operation": "after"
+              }
+            },
+            {
+              "id": "2",
+              "leftValue": "={{ $json.Success_Stories_Count || 0 }}",
+              "rightValue": "0",
+              "operator": {
+                "type": "number",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0j1k2l3m-4n5o-6p7q-8r9s-t0u1v2w3x4y5",
+      "name": "Check if Story Candidate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 350]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 200
+            },
+            {
+              "name": "system",
+              "value": "You are a community engagement specialist. Create personalized messages to collect success stories from active members. Be warm, encouraging, and specific about what kind of stories would inspire others. Keep messages conversational and under 100 words."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create a personal message for {{ $json.Name || 'member' }} (current level: {{ $json.Current_Level || 'Beginner' }}, joined: {{ $json.Join_Date || 'recently' }}, last seen: {{ $json.Last_Activity || 'this week' }}). Ask them to share their transformation story - what breakthrough, progress, or win have they experienced? Make it feel personal and emphasize how their story could inspire others who are just starting their journey.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1k2l3m4n-5o6p-7q8r-9s0t-u1v2w3x4y5z6",
+      "name": "Generate Collection Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $node['Process Each Member'].json.Member_ID }}"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "success_story_request"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2l3m4n5o-6p7q-8r9s-0t1u-v2w3x4y5z6a7",
+      "name": "Send Collection DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 300]
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "days"
+      },
+      "id": "3m4n5o6p-7q8r-9s0t-1u2v-w3x4y5z6a7b8",
+      "name": "Wait 48 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1600, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 150
+            },
+            {
+              "name": "system",
+              "value": "Create a gentle follow-up message for success story collection. Be encouraging but not pushy. Emphasize that even small wins matter and can inspire others."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create a gentle follow-up for {{ $node['Process Each Member'].json.Name || 'member' }}. Remind them that even small progress counts as a success story. Maybe they've had an 'aha moment', completed their first AI prompt, or just felt more confident about their idea? Keep it warm and supportive, under 75 words.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4n5o6p7q-8r9s-0t1u-2v3w-x4y5z6a7b8c9",
+      "name": "Generate Follow-up",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1800, 300]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $node['Process Each Member'].json.Member_ID }}"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "success_story_followup"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5o6p7q8r-9s0t-1u2v-3w4x-y5z6a7b8c9d0",
+      "name": "Send Follow-up DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.type }}",
+              "rightValue": "story_response",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6p7q8r9s-0t1u-2v3w-4x5y-z6a7b8c9d0e1",
+      "name": "Check if Story Response",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 600]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 400
+            },
+            {
+              "name": "system",
+              "value": "You are a story editor and community manager. Transform raw member success stories into engaging, formatted posts that inspire others. Maintain the authentic voice while making it compelling and shareable."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Transform this member story into an engaging post: {{ $json.body.story_content }}. Member: {{ $json.body.member_name }}. Make it: 1) Inspiring and authentic 2) Well-formatted with clear sections 3) Include their transformation journey 4) Add motivational closing 5) Include relevant hashtags. Keep their voice but make it more engaging.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7q8r9s0t-1u2v-3w4x-5y6z-a7b8c9d0e1f2",
+      "name": "Format Success Story",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 550]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Success_Stories",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Member_Name": "={{ $node['Success Story Webhook'].json.body.member_name }}",
+            "Member_Email": "={{ $node['Success Story Webhook'].json.body.member_email }}",
+            "Story_Type": "Member_Submitted",
+            "Raw_Story": "={{ $node['Success Story Webhook'].json.body.story_content }}",
+            "Formatted_Story": "={{ $json.content[0].text }}",
+            "Generated_Post": "={{ $json.content[0].text }}",
+            "Status": "Ready_to_Share",
+            "Collection_Method": "Direct_Response"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "8r9s0t1u-2v3w-4x5y-6z7a-b8c9d0e1f2g3",
+      "name": "Save Formatted Story",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [800, 550]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{ $node['Format Success Story'].json.content[0].text }}"
+            },
+            {
+              "name": "channel_id",
+              "value": "CELEBRATIONS_CHANNEL_ID"
+            },
+            {
+              "name": "post_type",
+              "value": "member_story"
+            },
+            {
+              "name": "tags",
+              "value": "=[\"success-story\", \"member-spotlight\", \"transformation\"]"
+            },
+            {
+              "name": "author_credit",
+              "value": "={{ $node['Success Story Webhook'].json.body.member_name }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9s0t1u2v-3w4x-5y6z-7a8b-c9d0e1f2g3h4",
+      "name": "Share Story in Community",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 550]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 150
+            },
+            {
+              "name": "system",
+              "value": "Create a warm thank you message for members who shared their success story. Be genuine, appreciative, and encourage them to keep sharing wins."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create a personal thank you message for {{ $node['Success Story Webhook'].json.body.member_name }} for sharing their story. Acknowledge their courage in sharing, mention how it will inspire others, and encourage them to continue celebrating wins (big and small). Keep it warm and under 75 words.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0t1u2v3w-4x5y-6z7a-8b9c-d0e1f2g3h4i5",
+      "name": "Generate Thank You",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 550]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $node['Success Story Webhook'].json.body.member_id }}"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "success_story_thanks"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1u2v3w4x-5y6z-7a8b-9c0d-e1f2g3h4i5j6",
+      "name": "Send Thank You DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 550]
+    },
+    {
+      "parameters": {
+        "cron": "0 10 * * 1",
+        "triggerAtStartup": false
+      },
+      "id": "2v3w4x5y-6z7a-8b9c-0d1e-f2g3h4i5j6k7",
+      "name": "Weekly Story Collection Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 400]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "type",
+              "value": "weekly_collection"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3w4x5y6z-7a8b-9c0d-1e2f-g3h4i5j6k7l8",
+      "name": "Set Weekly Collection Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [300, 400]
+    }
+  ],
+  "connections": {
+    "Success Story Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check if Milestone",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Weekly Collection",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Story Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Milestone": {
+      "main": [
+        [
+          {
+            "node": "Generate Success Story (Claude)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Success Story (Claude)": {
+      "main": [
+        [
+          {
+            "node": "Log to Success Stories Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Success Stories Sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Data": {
+      "main": [
+        [
+          {
+            "node": "Post to Skool Community",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Weekly Collection": {
+      "main": [
+        [
+          {
+            "node": "Get Active Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Members": {
+      "main": [
+        [
+          {
+            "node": "Process Each Member",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Each Member": {
+      "main": [
+        [
+          {
+            "node": "Check if Story Candidate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Story Candidate": {
+      "main": [
+        [
+          {
+            "node": "Generate Collection Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Collection Message": {
+      "main": [
+        [
+          {
+            "node": "Send Collection DM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Collection DM": {
+      "main": [
+        [
+          {
+            "node": "Wait 48 Hours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 48 Hours": {
+      "main": [
+        [
+          {
+            "node": "Generate Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Follow-up": {
+      "main": [
+        [
+          {
+            "node": "Send Follow-up DM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Story Response": {
+      "main": [
+        [
+          {
+            "node": "Format Success Story",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Success Story": {
+      "main": [
+        [
+          {
+            "node": "Save Formatted Story",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Formatted Story": {
+      "main": [
+        [
+          {
+            "node": "Share Story in Community",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share Story in Community": {
+      "main": [
+        [
+          {
+            "node": "Generate Thank You",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Thank You": {
+      "main": [
+        [
+          {
+            "node": "Send Thank You DM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Story Collection Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Weekly Collection Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Weekly Collection Data": {
+      "main": [
+        [
+          {
+            "node": "Check if Weekly Collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "success-stories",
+      "name": "Success Stories"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

@@ -1,0 +1,1099 @@
+{
+  "name": "06 - Gamification Automation System",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gamification-trigger",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1a2b3c4d-5e6f-7g8h-9i0j-k1l2m3n4o5p6",
+      "name": "Gamification Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 200],
+      "webhookId": "gamification-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.action_type }}",
+              "rightValue": "activity_completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2b3c4d5e-6f7g-8h9i-0j1k-l2m3n4o5p6q7",
+      "name": "Check if Activity Completed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 200]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "lookupColumn",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "lookupColumn": "Member_ID",
+        "lookupValue": "={{ $json.body.member_id }}",
+        "options": {}
+      },
+      "id": "3c4d5e6f-7g8h-9i0j-1k2l-m3n4o5p6q7r8",
+      "name": "Get Member Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 150]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Point calculation system\nconst activity = $input.first().json.body.activity_type;\nconst memberLevel = $input.first().json.Current_Level || 'Idea Explorer';\n\n// Point values by activity type\nconst pointValues = {\n  'post_created': 10,\n  'comment_made': 5,\n  'exercise_completed': 25,\n  'workshop_attended': 30,\n  'milestone_reached': 50,\n  'story_shared': 40,\n  'question_asked': 8,\n  'answer_provided': 15,\n  'resource_shared': 12,\n  'daily_checkin': 5,\n  'course_module_completed': 35,\n  'community_help': 20\n};\n\n// Level multipliers\nconst levelMultipliers = {\n  'Idea Explorer': 1.0,\n  'Task Tackler': 1.1,\n  'Progress Pioneer': 1.2,\n  'Goal Getter': 1.3,\n  'Dream Builder': 1.4,\n  'Success Story': 1.5\n};\n\nconst basePoints = pointValues[activity] || 5;\nconst multiplier = levelMultipliers[memberLevel] || 1.0;\nconst earnedPoints = Math.round(basePoints * multiplier);\n\nconst currentPoints = parseInt($input.first().json.Points || '0');\nconst newTotalPoints = currentPoints + earnedPoints;\n\n// Badge eligibility check\nconst badges = [];\nif (activity === 'exercise_completed' && !$input.first().json.Badges?.includes('First Steps')) {\n  badges.push('First Steps');\n}\nif (activity === 'story_shared' && !$input.first().json.Badges?.includes('Storyteller')) {\n  badges.push('Storyteller');\n}\nif (newTotalPoints >= 100 && !$input.first().json.Badges?.includes('Century Club')) {\n  badges.push('Century Club');\n}\nif (activity === 'community_help' && !$input.first().json.Badges?.includes('Helper')) {\n  badges.push('Helper');\n}\n\n// Level progression check\nconst levelThresholds = {\n  'Idea Explorer': 0,\n  'Task Tackler': 100,\n  'Progress Pioneer': 300,\n  'Goal Getter': 600,\n  'Dream Builder': 1000,\n  'Success Story': 1500\n};\n\nlet newLevel = memberLevel;\nfor (const [level, threshold] of Object.entries(levelThresholds)) {\n  if (newTotalPoints >= threshold && levelThresholds[level] > levelThresholds[memberLevel]) {\n    newLevel = level;\n  }\n}\n\nconst leveledUp = newLevel !== memberLevel;\n\nreturn {\n  member_id: $input.first().json.body.member_id,\n  activity_type: activity,\n  points_earned: earnedPoints,\n  new_total_points: newTotalPoints,\n  new_badges: badges,\n  current_level: memberLevel,\n  new_level: newLevel,\n  leveled_up: leveledUp,\n  member_name: $input.first().json.Name || 'Member'\n};"
+      },
+      "id": "4d5e6f7g-8h9i-0j1k-2l3m-n4o5p6q7r8s9",
+      "name": "Calculate Points & Rewards",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 150]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Points": "={{ $json.new_total_points }}",
+            "Current_Level": "={{ $json.new_level }}",
+            "Badges": "={{ $node['Get Member Data'].json.Badges ? $node['Get Member Data'].json.Badges + ',' + $json.new_badges.join(',') : $json.new_badges.join(',') }}",
+            "Last_Activity": "={{ new Date().toISOString().split('T')[0] }}",
+            "Total_Activities": "={{ parseInt($node['Get Member Data'].json.Total_Activities || '0') + 1 }}"
+          },
+          "matchingColumns": [
+            {
+              "column": "Member_ID",
+              "value": "={{ $json.member_id }}"
+            }
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "5e6f7g8h-9i0j-1k2l-3m4n-o5p6q7r8s9t0",
+      "name": "Update Member Progress",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1000, 150]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Activity_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Time": "={{ new Date().toISOString().split('T')[1].split('.')[0] }}",
+            "Member_ID": "={{ $json.member_id }}",
+            "Member_Name": "={{ $json.member_name }}",
+            "Activity_Type": "={{ $json.activity_type }}",
+            "Points_Earned": "={{ $json.points_earned }}",
+            "New_Total_Points": "={{ $json.new_total_points }}",
+            "Badges_Earned": "={{ $json.new_badges.join(', ') }}",
+            "Level_Before": "={{ $json.current_level }}",
+            "Level_After": "={{ $json.new_level }}",
+            "Level_Up": "={{ $json.leveled_up ? 'Yes' : 'No' }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "6f7g8h9i-0j1k-2l3m-4n5o-p6q7r8s9t0u1",
+      "name": "Log Activity",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1200, 150]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.leveled_up }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7g8h9i0j-1k2l-3m4n-5o6p-q7r8s9t0u1v2",
+      "name": "Check if Level Up",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1400, 100]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 300
+            },
+            {
+              "name": "system",
+              "value": "You are a gamification celebration assistant. Create exciting, personalized level-up messages that celebrate member achievements and motivate continued progress. Be enthusiastic but authentic."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"🎉 LEVEL UP CELEBRATION! 🎉\\n\\nMember: {{ $json.member_name }}\\nFrom: {{ $json.current_level }} → {{ $json.new_level }}\\nTotal Points: {{ $json.new_total_points }}\\nActivity: {{ $json.activity_type }}\\n\\nCreate an exciting congratulations message that:\\n1. Celebrates their progression\\n2. Acknowledges their specific achievement\\n3. Mentions what this level unlocks\\n4. Encourages continued momentum\\n5. Uses emojis and enthusiasm\\n\\nKeep it personal and motivating!\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8h9i0j1k-2l3m-4n5o-6p7q-r8s9t0u1v2w3",
+      "name": "Generate Level Up Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1600, 100]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "channel_id",
+              "value": "CELEBRATIONS_CHANNEL_ID"
+            },
+            {
+              "name": "post_type",
+              "value": "level_up_celebration"
+            },
+            {
+              "name": "tags",
+              "value": "=[\"level-up\", \"celebration\", \"gamification\", \"{{ $node['Calculate Points & Rewards'].json.new_level.toLowerCase().replace(' ', '-') }}\"]"
+            },
+            {
+              "name": "mention_member",
+              "value": "={{ $node['Calculate Points & Rewards'].json.member_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9i0j1k2l-3m4n-5o6p-7q8r-s9t0u1v2w3x4",
+      "name": "Post Level Up Celebration",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1800, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.new_badges.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0j1k2l3m-4n5o-6p7q-8r9s-t0u1v2w3x4y5",
+      "name": "Check if New Badges",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1400, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 200
+            },
+            {
+              "name": "system",
+              "value": "Create badge celebration messages. Be encouraging and explain what the badge represents for their journey from procrastinator to builder."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"🏆 BADGE EARNED! 🏆\\n\\nMember: {{ $json.member_name }}\\nNew Badges: {{ $json.new_badges.join(', ') }}\\nActivity: {{ $json.activity_type }}\\nTotal Points: {{ $json.new_total_points }}\\n\\nCreate a congratulations message celebrating their new badge(s) and what it means for their transformation journey!\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1k2l3m4n-5o6p-7q8r-9s0t-u1v2w3x4y5z6",
+      "name": "Generate Badge Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1600, 200]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $node['Calculate Points & Rewards'].json.member_id }}"
+            },
+            {
+              "name": "message",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "badge_celebration"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2l3m4n5o-6p7q-8r9s-0t1u-v2w3x4y5z6a7",
+      "name": "Send Badge DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1800, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.action_type }}",
+              "rightValue": "leaderboard_update",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3m4n5o6p-7q8r-9s0t-1u2v-w3x4y5z6a7b8",
+      "name": "Check if Leaderboard Update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 400]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "readRows",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "columns": {
+          "specifyColumns": "define",
+          "value": "A:L"
+        },
+        "filters": {},
+        "options": {
+          "rangeDefinition": "detectAutomatically"
+        }
+      },
+      "id": "4n5o6p7q-8r9s-0t1u-2v3w-x4y5z6a7b8c9",
+      "name": "Get All Members Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 350]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Create leaderboards\nconst members = $input.all();\n\n// Sort by points (weekly and all-time)\nconst allTimeTop = members\n  .filter(m => m.json.Points && parseInt(m.json.Points) > 0)\n  .sort((a, b) => parseInt(b.json.Points || '0') - parseInt(a.json.Points || '0'))\n  .slice(0, 10)\n  .map((m, index) => ({\n    rank: index + 1,\n    name: m.json.Name || 'Anonymous',\n    points: parseInt(m.json.Points || '0'),\n    level: m.json.Current_Level || 'Idea Explorer',\n    badge_count: m.json.Badges ? m.json.Badges.split(',').filter(b => b.trim()).length : 0\n  }));\n\n// Weekly leaderboard (last 7 days activity)\nconst oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];\nconst weeklyActive = members\n  .filter(m => m.json.Last_Activity && m.json.Last_Activity >= oneWeekAgo)\n  .sort((a, b) => parseInt(b.json.Total_Activities || '0') - parseInt(a.json.Total_Activities || '0'))\n  .slice(0, 10)\n  .map((m, index) => ({\n    rank: index + 1,\n    name: m.json.Name || 'Anonymous',\n    activities: parseInt(m.json.Total_Activities || '0'),\n    level: m.json.Current_Level || 'Idea Explorer',\n    streak: Math.floor(Math.random() * 7) + 1 // Placeholder for activity streak\n  }));\n\n// Level distribution\nconst levelCounts = {};\nmembers.forEach(m => {\n  const level = m.json.Current_Level || 'Idea Explorer';\n  levelCounts[level] = (levelCounts[level] || 0) + 1;\n});\n\n// Badge distribution\nconst badgeStats = {};\nmembers.forEach(m => {\n  if (m.json.Badges) {\n    const badges = m.json.Badges.split(',').filter(b => b.trim());\n    badges.forEach(badge => {\n      badgeStats[badge.trim()] = (badgeStats[badge.trim()] || 0) + 1;\n    });\n  }\n});\n\nreturn {\n  all_time_leaderboard: allTimeTop,\n  weekly_leaderboard: weeklyActive,\n  level_distribution: levelCounts,\n  badge_statistics: badgeStats,\n  total_members: members.length,\n  active_this_week: weeklyActive.length,\n  generated_at: new Date().toISOString()\n};"
+      },
+      "id": "5o6p7q8r-9s0t-1u2v-3w4x-y5z6a7b8c9d0",
+      "name": "Generate Leaderboards",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 350]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 600
+            },
+            {
+              "name": "system",
+              "value": "Create an engaging leaderboard post for the AI Automation Insiders Academy community. Make it celebratory, motivational, and encourage healthy competition. Include both current standings and encourage others to participate."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"📊 COMMUNITY LEADERBOARDS UPDATE 📊\\n\\n🏆 ALL-TIME POINTS LEADERS:\\n{{ $json.all_time_leaderboard.map(m => `${m.rank}. ${m.name} - ${m.points} pts (${m.level})`).join('\\n') }}\\n\\n⚡ WEEKLY ACTIVITY LEADERS:\\n{{ $json.weekly_leaderboard.map(m => `${m.rank}. ${m.name} - ${m.activities} activities (${m.level})`).join('\\n') }}\\n\\n📈 COMMUNITY STATS:\\n- Total Members: {{ $json.total_members }}\\n- Active This Week: {{ $json.active_this_week }}\\n\\n🎯 LEVEL DISTRIBUTION:\\n{{ Object.entries($json.level_distribution).map(([level, count]) => `${level}: ${count} members`).join('\\n') }}\\n\\nCreate an engaging post celebrating these leaders and encouraging others to climb the ranks!\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6p7q8r9s-0t1u-2v3w-4x5y-z6a7b8c9d0e1",
+      "name": "Format Leaderboard Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 350]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "channel_id",
+              "value": "LEADERBOARD_CHANNEL_ID"
+            },
+            {
+              "name": "post_type",
+              "value": "leaderboard_update"
+            },
+            {
+              "name": "tags",
+              "value": "=[\"leaderboard\", \"gamification\", \"community-stats\", \"weekly-update\"]"
+            },
+            {
+              "name": "pin_post",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7q8r9s0t-1u2v-3w4x-5y6z-a7b8c9d0e1f2",
+      "name": "Post Leaderboard Update",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 350]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.action_type }}",
+              "rightValue": "challenge_update",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8r9s0t1u-2v3w-4x5y-6z7a-b8c9d0e1f2g3",
+      "name": "Check if Challenge Update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 600]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 400
+            },
+            {
+              "name": "system",
+              "value": "Create engaging community challenges that help members transform their ideas into businesses. Focus on practical actions, AI automation learning, and building momentum. Make challenges achievable but meaningful."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create a {{ $json.body.challenge_type || 'weekly' }} challenge for the AI Automation Insiders Academy community. Challenge focus: {{ $json.body.focus_area || 'AI automation skills' }}. Target level: {{ $json.body.target_level || 'all levels' }}. \\n\\nInclude:\\n1. Clear objective\\n2. Specific action steps\\n3. Success criteria\\n4. Point rewards\\n5. Deadline\\n6. Motivation to participate\\n\\nMake it engaging and aligned with our mission of turning procrastinators into builders!\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9s0t1u2v-3w4x-5y6z-7a8b-c9d0e1f2g3h4",
+      "name": "Generate Challenge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 550]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "GAMIFICATION_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Active_Challenges",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Challenge_ID": "={{ 'CHAL_' + new Date().getTime() }}",
+            "Challenge_Type": "={{ $node['Gamification Webhook'].json.body.challenge_type || 'Weekly' }}",
+            "Title": "=Extract title from challenge",
+            "Description": "={{ $json.content[0].text }}",
+            "Focus_Area": "={{ $node['Gamification Webhook'].json.body.focus_area || 'General' }}",
+            "Target_Level": "={{ $node['Gamification Webhook'].json.body.target_level || 'All Levels' }}",
+            "Start_Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "End_Date": "={{ new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] }}",
+            "Status": "Active",
+            "Participants": "0",
+            "Completions": "0"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "0t1u2v3w-4x5y-6z7a-8b9c-d0e1f2g3h4i5",
+      "name": "Save Challenge",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [800, 550]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "🎯 **NEW COMMUNITY CHALLENGE!** 🎯\\n\\n{{ $node['Generate Challenge'].json.content[0].text }}\\n\\n---\\n\\n💪 **Ready to level up?** Comment below to join the challenge!\\n\\n🏆 **Rewards:** Extra points, badges, and recognition for participants!\\n\\n*Let's turn those ideas into reality together! 🚀*"
+            },
+            {
+              "name": "channel_id",
+              "value": "CHALLENGES_CHANNEL_ID"
+            },
+            {
+              "name": "post_type",
+              "value": "community_challenge"
+            },
+            {
+              "name": "tags",
+              "value": "=[\"challenge\", \"{{ $node['Gamification Webhook'].json.body.challenge_type || 'weekly' }}\", \"gamification\", \"community-goal\"]"
+            },
+            {
+              "name": "enable_comments",
+              "value": true
+            },
+            {
+              "name": "pin_post",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1u2v3w4x-5y6z-7a8b-9c0d-e1f2g3h4i5j6",
+      "name": "Post Challenge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 550]
+    },
+    {
+      "parameters": {
+        "cron": "0 18 * * 1",
+        "triggerAtStartup": false
+      },
+      "id": "2v3w4x5y-6z7a-8b9c-0d1e-f2g3h4i5j6k7",
+      "name": "Weekly Leaderboard Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 400]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "action_type",
+              "value": "leaderboard_update"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3w4x5y6z-7a8b-9c0d-1e2f-g3h4i5j6k7l8",
+      "name": "Set Leaderboard Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [300, 400]
+    },
+    {
+      "parameters": {
+        "cron": "0 10 * * 3",
+        "triggerAtStartup": false
+      },
+      "id": "4x5y6z7a-8b9c-0d1e-2f3g-h4i5j6k7l8m9",
+      "name": "Weekly Challenge Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 600]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "action_type",
+              "value": "challenge_update"
+            },
+            {
+              "name": "challenge_type",
+              "value": "weekly"
+            },
+            {
+              "name": "focus_area",
+              "value": "={{ ['AI automation skills', 'idea development', 'community engagement', 'business building', 'no-code tools', 'mindset shift'][Math.floor(Math.random() * 6)] }}"
+            },
+            {
+              "name": "target_level",
+              "value": "all levels"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5y6z7a8b-9c0d-1e2f-3g4h-i5j6k7l8m9n0",
+      "name": "Set Challenge Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [300, 600]
+    }
+  ],
+  "connections": {
+    "Gamification Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check if Activity Completed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Leaderboard Update",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Challenge Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Activity Completed": {
+      "main": [
+        [
+          {
+            "node": "Get Member Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Member Data": {
+      "main": [
+        [
+          {
+            "node": "Calculate Points & Rewards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Points & Rewards": {
+      "main": [
+        [
+          {
+            "node": "Update Member Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Member Progress": {
+      "main": [
+        [
+          {
+            "node": "Log Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Activity": {
+      "main": [
+        [
+          {
+            "node": "Check if Level Up",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if New Badges",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Level Up": {
+      "main": [
+        [
+          {
+            "node": "Generate Level Up Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Level Up Message": {
+      "main": [
+        [
+          {
+            "node": "Post Level Up Celebration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if New Badges": {
+      "main": [
+        [
+          {
+            "node": "Generate Badge Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Badge Message": {
+      "main": [
+        [
+          {
+            "node": "Send Badge DM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Leaderboard Update": {
+      "main": [
+        [
+          {
+            "node": "Get All Members Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Members Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Leaderboards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Leaderboards": {
+      "main": [
+        [
+          {
+            "node": "Format Leaderboard Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Leaderboard Post": {
+      "main": [
+        [
+          {
+            "node": "Post Leaderboard Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Challenge Update": {
+      "main": [
+        [
+          {
+            "node": "Generate Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Challenge": {
+      "main": [
+        [
+          {
+            "node": "Save Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Challenge": {
+      "main": [
+        [
+          {
+            "node": "Post Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Leaderboard Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Leaderboard Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Leaderboard Data": {
+      "main": [
+        [
+          {
+            "node": "Check if Leaderboard Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Challenge Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Challenge Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Challenge Data": {
+      "main": [
+        [
+          {
+            "node": "Check if Challenge Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "gamification",
+      "name": "Gamification System"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

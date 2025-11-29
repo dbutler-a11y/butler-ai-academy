@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Automation Insiders - n8n Automation Blueprints</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1000px; margin: 0 auto; padding: 20px; }
+        h1 { color: #2c3e50; border-bottom: 2px solid #3498db; }
+        .blueprint-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .blueprint-card { border: 1px solid #ddd; border-radius: 8px; padding: 20px; background: #f9f9f9; }
+        .blueprint-card h3 { color: #e74c3c; margin-top: 0; }
+        .blueprint-card a { text-decoration: none; color: #3498db; font-weight: bold; }
+        .blueprint-card a:hover { color: #2980b9; }
+        .blueprint-card p { margin: 10px 0; color: #666; line-height: 1.5; }
+        .back-link { display: inline-block; margin-bottom: 20px; color: #e74c3c; text-decoration: none; }
+        .status { display: inline-block; background: #27ae60; color: white; padding: 2px 8px; border-radius: 3px; font-size: 12px; }
+        .intro { background: #ecf0f1; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+    </style>
+</head>
+<body>
+    <a href="../simple.html" class="back-link">← Back to Main Overview</a>
+    
+    <h1>🤖 AI Automation Insiders n8n Automation Blueprints</h1>
+    
+    <div class="intro">
+        <h2>🎯 Complete Automation System</h2>
+        <p>These 8 n8n workflows will reduce your daily community management from 3.5 hours to just 45 minutes. Each blueprint is ready for import into your n8n instance.</p>
+        <p><strong>Setup Instructions:</strong> Import each JSON file into n8n, configure your API credentials (Anthropic, Skool, Google Sheets), and customize the webhook URLs.</p>
+    </div>
+    
+    <div class="blueprint-grid">
+        <div class="blueprint-card">
+            <h3>01. Member Onboarding Sequence</h3>
+            <span class="status">READY</span>
+            <p>Automatically welcomes new members, assigns buddies, sends personalized getting-started guides, and schedules check-ins at 24, 48 hours, and 1 week.</p>
+            <a href="n8n_workflows/01_member_onboarding_sequence.json">Download Blueprint →</a>
+        </div>
+        
+        <div class="blueprint-card">
+            <h3>02. Daily Engagement Automation</h3>
+            <span class="status">READY</span>
+            <p>Posts themed daily content (Motivation Monday, Tool Tuesday, etc.) with AI-generated posts tailored to different member levels and engagement patterns.</p>
+            <a href="n8n_workflows/02_daily_engagement_automation.json">Download Blueprint →</a>
+        </div>
+        
+        <div class="blueprint-card">
+            <h3>03. Member Progress Tracking</h3>
+            <span class="status">READY</span>
+            <p>Monitors member activity weekly, sends personalized nudges at 3, 7, and 14-day intervals, and provides progress insights to keep members engaged.</p>
+            <a href="n8n_workflows/03_member_progress_tracking.json">Download Blueprint →</a>
+        </div>
+        
+        <div class="blueprint-card">
+            <h3>04. Success Story Collection</h3>
+            <span class="status">READY</span>
+            <p>Automatically detects milestones, generates celebration posts, collects member success stories via DM, and shares formatted stories in the community.</p>
+            <a href="n8n_workflows/04_success_story_collection.json">Download Blueprint →</a>
+        </div>
+        
+        <div class="blueprint-card">
+            <h3>05. AI-Powered Q&A System</h3>
+            <span class="status">READY</span>
+            <p>Provides instant AI answers to member questions, curates daily educational content, maintains a searchable knowledge base, and analyzes content gaps.</p>
+            <a href="n8n_workflows/05_ai_qa_content_curation.json">Download Blueprint →</a>
+        </div>
+        
+        <div class="blueprint-card">
+            <h3>06. Gamification Automation</h3>
+            <span class="status">READY</span>
+            <p>Tracks member points, badges, and levels automatically. Generates leaderboards, celebrates level-ups, and creates community challenges to boost engagement.</p>
+            <a href="n8n_workflows/06_gamification_automation.json">Download Blueprint →</a>
+        </div>
+        
+        <div class="blueprint-card">
+            <h3>07. Community Management</h3>
+            <span class="status">READY</span>
+            <p>AI content moderation, member report handling, encouraging helpful posts, weekly community health analysis, and automated support for positive community culture.</p>
+            <a href="n8n_workflows/07_community_management_moderation.json">Download Blueprint →</a>
+        </div>
+        
+        <div class="blueprint-card">
+            <h3>08. Revenue & Business Automation</h3>
+            <span class="status">READY</span>
+            <p>Handles new subscriptions, payment recovery, monthly revenue reports, upsell opportunities, and business metrics tracking with AI-powered insights.</p>
+            <a href="n8n_workflows/08_revenue_business_automation.json">Download Blueprint →</a>
+        </div>
+    </div>
+    
+    <div class="intro" style="margin-top: 30px;">
+        <h2>⚡ Quick Start Guide</h2>
+        <ol>
+            <li><strong>Install n8n:</strong> Use cloud version (n8n.cloud) or self-host</li>
+            <li><strong>Import Workflows:</strong> Upload each JSON file via n8n's import feature</li>
+            <li><strong>Configure Credentials:</strong> Add Anthropic API key, Skool API, Google Sheets access</li>
+            <li><strong>Set Up Webhooks:</strong> Configure webhook URLs for each workflow</li>
+            <li><strong>Test & Activate:</strong> Run test executions and activate workflows</li>
+        </ol>
+        <p><strong>Estimated Setup Time:</strong> 2-3 hours for all workflows</p>
+        <p><strong>Monthly Savings:</strong> 65+ hours of manual community management</p>
+    </div>
+</body>
+</html>

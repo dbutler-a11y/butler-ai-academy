@@ -1,0 +1,327 @@
+
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>SETUP_GUIDE</title>
+            <style>
+                @media print {
+                    body { margin: 0.5in; }
+                }
+                body {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+                    line-height: 1.6;
+                    max-width: 800px;
+                    margin: 0 auto;
+                    padding: 20px;
+                    color: #333;
+                }
+                h1 {
+                    color: #2c3e50;
+                    font-size: 2.5em;
+                    border-bottom: 3px solid #3498db;
+                    padding-bottom: 10px;
+                    margin-bottom: 30px;
+                }
+                h2 {
+                    color: #2c3e50;
+                    font-size: 2em;
+                    border-bottom: 2px solid #ecf0f1;
+                    padding-bottom: 5px;
+                    margin-top: 40px;
+                    margin-bottom: 20px;
+                }
+                h3 {
+                    color: #2c3e50;
+                    font-size: 1.5em;
+                    margin-top: 30px;
+                    margin-bottom: 15px;
+                }
+                h4 {
+                    color: #2c3e50;
+                    font-size: 1.2em;
+                    margin-top: 25px;
+                    margin-bottom: 10px;
+                }
+                p {
+                    margin-bottom: 15px;
+                    text-align: justify;
+                }
+                code {
+                    background: #f8f9fa;
+                    padding: 2px 6px;
+                    border-radius: 3px;
+                    font-size: 0.9em;
+                    font-family: 'Monaco', 'Menlo', monospace;
+                }
+                pre {
+                    background: #f8f9fa;
+                    padding: 20px;
+                    border-radius: 5px;
+                    overflow-x: auto;
+                    border-left: 4px solid #3498db;
+                    margin: 20px 0;
+                    page-break-inside: avoid;
+                }
+                pre code {
+                    background: none;
+                    padding: 0;
+                }
+                blockquote {
+                    border-left: 4px solid #3498db;
+                    padding-left: 20px;
+                    margin: 20px 0;
+                    font-style: italic;
+                    background: #f8f9fa;
+                    padding: 15px 20px;
+                    border-radius: 0 5px 5px 0;
+                }
+                table {
+                    border-collapse: collapse;
+                    width: 100%;
+                    margin: 20px 0;
+                    page-break-inside: avoid;
+                }
+                th, td {
+                    border: 1px solid #ddd;
+                    padding: 12px 15px;
+                    text-align: left;
+                }
+                th {
+                    background-color: #f8f9fa;
+                    font-weight: bold;
+                    color: #2c3e50;
+                }
+                tr:nth-child(even) {
+                    background-color: #f9f9f9;
+                }
+                ul, ol {
+                    padding-left: 30px;
+                    margin-bottom: 20px;
+                }
+                li {
+                    margin-bottom: 8px;
+                }
+                strong {
+                    color: #2c3e50;
+                    font-weight: 700;
+                }
+                em {
+                    color: #7f8c8d;
+                }
+                .header {
+                    text-align: center;
+                    margin-bottom: 40px;
+                    padding-bottom: 20px;
+                    border-bottom: 2px solid #3498db;
+                }
+                .footer {
+                    margin-top: 60px;
+                    padding-top: 30px;
+                    border-top: 2px solid #ecf0f1;
+                    text-align: center;
+                    font-size: 0.9em;
+                    color: #7f8c8d;
+                }
+                .page-break {
+                    page-break-before: always;
+                }
+                @page {
+                    margin: 1in;
+                    @top-center {
+                        content: "AI Automation Insiders Academy";
+                        font-size: 10pt;
+                        color: #666;
+                    }
+                }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h1 style="border-bottom: none; color: #3498db; margin-bottom: 10px;">🤖 AI Automation Insiders Academy</h1>
+                <p style="font-size: 1.1em; color: #666; margin: 0;">Premium Documentation & Training Materials</p>
+            </div>
+            
+            <h1 id="butler-academy-n8n-automation-setup-guide">AI Automation Insiders n8n Automation Setup Guide</h1>
+
+<h2 id="quick-start">🚀 Quick Start</h2>
+
+<h3 id="prerequisites">Prerequisites</h3>
+
+<ul>
+<li>n8n instance (cloud or self-hosted)</li>
+<li>Anthropic API key (for Claude integration)</li>
+<li>Skool community access/API</li>
+<li>Google Sheets API access</li>
+<li>Webhook URLs configured</li>
+</ul>
+
+<h3 id="1-import-workflows">1. Import Workflows</h3>
+
+<pre><code># Download all 8 blueprint files
+# Import each .json file via n8n UI: Settings &gt; Import from file
+</code></pre>
+
+<h3 id="2-configure-api-credentials">2. Configure API Credentials</h3>
+
+<p>Create these credentials in n8n:
+- <strong>Anthropic API</strong>: Your Claude API key
+- <strong>Skool API</strong>: Community management access
+- <strong>Google Sheets</strong>: Service account or OAuth
+- <strong>Webhooks</strong>: Your community webhook endpoints</p>
+
+<h3 id="3-customize-each-workflow">3. Customize Each Workflow</h3>
+
+<h4 id="01_member_onboarding_sequence">01<em>Member</em>Onboarding_Sequence</h4>
+
+<ul>
+<li>Update welcome message templates</li>
+<li>Set your community-specific buddy assignment logic</li>
+<li>Configure check-in schedule (24h, 48h, 1 week)</li>
+</ul>
+
+<h4 id="02_daily_engagement_automation">02<em>Daily</em>Engagement_Automation</h4>
+
+<ul>
+<li>Customize daily themes for your community</li>
+<li>Set posting schedule (recommend 9 AM in your timezone)</li>
+<li>Update member level categories</li>
+</ul>
+
+<h4 id="03_member_progress_tracking">03<em>Member</em>Progress_Tracking</h4>
+
+<ul>
+<li>Define your progress milestones</li>
+<li>Set nudge intervals (3, 7, 14 days)</li>
+<li>Configure progress scoring logic</li>
+</ul>
+
+<h4 id="04_success_story_collection">04<em>Success</em>Story_Collection</h4>
+
+<ul>
+<li>Set milestone triggers (first automation, revenue goal)</li>
+<li>Customize celebration post templates  </li>
+<li>Configure story collection forms</li>
+</ul>
+
+<h4 id="05_ai_qa_content_curation">05<em>AI</em>Q&amp;A<em>Content</em>Curation</h4>
+
+<ul>
+<li>Upload your knowledge base content</li>
+<li>Set daily curation schedule</li>
+<li>Configure AI response quality filters</li>
+</ul>
+
+<h4 id="06_gamification_automation">06<em>Gamification</em>Automation</h4>
+
+<ul>
+<li>Define points system (posts=5pts, comments=2pts, etc.)</li>
+<li>Create badge criteria and images</li>
+<li>Set leaderboard refresh frequency</li>
+</ul>
+
+<h4 id="07_community_management_moderation">07<em>Community</em>Management_Moderation</h4>
+
+<ul>
+<li>Set community guidelines for AI moderation</li>
+<li>Configure escalation rules for human review</li>
+<li>Define encouragement trigger conditions</li>
+</ul>
+
+<h4 id="08_revenue_business_automation">08<em>Revenue</em>Business_Automation</h4>
+
+<ul>
+<li>Connect payment processor APIs</li>
+<li>Set subscription tier logic</li>
+<li>Configure upsell timing rules</li>
+</ul>
+
+<h2 id="configuration-templates">🔧 Configuration Templates</h2>
+
+<h3 id="environment-variables">Environment Variables</h3>
+
+<pre><code>ANTHROPIC_API_KEY=your_claude_key
+SKOOL_API_KEY=your_skool_key  
+GOOGLE_SHEETS_ID=your_sheet_id
+WEBHOOK_BASE_URL=https://your-domain.com
+COMMUNITY_URL=https://skool.com/your-community
+</code></pre>
+
+<h3 id="common-settings">Common Settings</h3>
+
+<ul>
+<li><strong>Timezone</strong>: Set all workflows to your primary timezone</li>
+<li><strong>Rate Limits</strong>: Respect API rate limits (Claude: 50 req/min)</li>
+<li><strong>Error Handling</strong>: Enable retry logic with exponential backoff</li>
+<li><strong>Logging</strong>: Configure detailed logs for troubleshooting</li>
+</ul>
+
+<h2 id="expected-results">📊 Expected Results</h2>
+
+<ul>
+<li><strong>Time Savings</strong>: 3.5 hours → 45 minutes daily management</li>
+<li><strong>Member Engagement</strong>: 40% increase in daily active users</li>
+<li><strong>Response Time</strong>: 24/7 automated responses vs manual delays</li>
+<li><strong>Retention</strong>: 25% improvement in 30-day retention</li>
+</ul>
+
+<h2 id="troubleshooting">🚨 Troubleshooting</h2>
+
+<h3 id="common-issues">Common Issues</h3>
+
+<ol>
+<li><strong>API Rate Limits</strong>: Add delays between API calls</li>
+<li><strong>Webhook Failures</strong>: Check endpoint URLs and SSL certificates</li>
+<li><strong>Data Sync Issues</strong>: Verify Google Sheets permissions</li>
+<li><strong>Message Formatting</strong>: Test templates before going live</li>
+</ol>
+
+<h3 id="support">Support</h3>
+
+<ul>
+<li>Review n8n execution logs for detailed error information</li>
+<li>Test each workflow individually before activating all</li>
+<li>Start with manual triggers, then enable scheduled execution</li>
+</ul>
+
+<h2 id="success-metrics">📈 Success Metrics</h2>
+
+<p>Track these KPIs to measure automation success:
+- Daily active members (target: +40%)
+- Average response time (target: &lt;5 minutes)<br />
+- Member satisfaction scores (target: &gt;4.5/5)
+- Community management hours (target: &lt;1 hour/day)</p>
+
+            
+            <div class="footer">
+                <p><strong>Document:</strong> SETUP_GUIDE.md</p>
+                <p><strong>Generated:</strong> 1756921030.0383155</p>
+                <p><strong>AI Automation Insiders Academy</strong> | Transform Ideas Into Income</p>
+            </div>
+            
+            <script>
+                // Auto-print functionality
+                function printDocument() {
+                    window.print();
+                }
+                
+                // Add print button
+                window.onload = function() {
+                    const button = document.createElement('button');
+                    button.innerHTML = '🖨️ Print/Save as PDF';
+                    button.style.cssText = 'position: fixed; top: 20px; right: 20px; padding: 10px 20px; background: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; z-index: 1000;';
+                    button.onclick = printDocument;
+                    document.body.appendChild(button);
+                    
+                    // Hide print button when printing
+                    window.addEventListener('beforeprint', function() {
+                        button.style.display = 'none';
+                    });
+                    window.addEventListener('afterprint', function() {
+                        button.style.display = 'block';
+                    });
+                };
+            </script>
+        </body>
+        </html>
+        

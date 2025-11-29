@@ -1,0 +1,615 @@
+{
+  "name": "AI Automation Insiders Academy - Daily Engagement Content Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Daily Trigger (7 AM)",
+      "type": "n8n-nodes-base.cron",
+      "position": [200, 300],
+      "id": "daily-trigger"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "currentDay",
+              "value": "={{DateTime.now().toFormat('cccc')}}"
+            },
+            {
+              "name": "currentDate",
+              "value": "={{DateTime.now().toFormat('yyyy-MM-dd')}}"
+            },
+            {
+              "name": "dayOfWeek",
+              "value": "={{DateTime.now().weekday}}"
+            }
+          ]
+        }
+      },
+      "name": "Get Current Day Info",
+      "type": "n8n-nodes-base.set",
+      "position": [400, 300],
+      "id": "get-day-info"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.dayOfWeek}}",
+              "value2": 1,
+              "operation": "equal"
+            }
+          ]
+        }
+      },
+      "name": "Is Monday?",
+      "type": "n8n-nodes-base.if",
+      "position": [600, 200],
+      "id": "is-monday"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.dayOfWeek}}",
+              "value2": 2,
+              "operation": "equal"
+            }
+          ]
+        }
+      },
+      "name": "Is Tuesday?",
+      "type": "n8n-nodes-base.if", 
+      "position": [600, 300],
+      "id": "is-tuesday"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.dayOfWeek}}",
+              "value2": 3,
+              "operation": "equal"
+            }
+          ]
+        }
+      },
+      "name": "Is Wednesday?",
+      "type": "n8n-nodes-base.if",
+      "position": [600, 400],
+      "id": "is-wednesday"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.dayOfWeek}}",
+              "value2": 4,
+              "operation": "equal"
+            }
+          ]
+        }
+      },
+      "name": "Is Thursday?",
+      "type": "n8n-nodes-base.if",
+      "position": [600, 500],
+      "id": "is-thursday"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.dayOfWeek}}",
+              "value2": 5,
+              "operation": "equal"
+            }
+          ]
+        }
+      },
+      "name": "Is Friday?",
+      "type": "n8n-nodes-base.if",
+      "position": [600, 600],
+      "id": "is-friday"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages", 
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create engaging Monday motivation posts that inspire idea procrastinators to take action. Focus on transformation, community goals, and weekly challenges. Use emojis and keep it energetic but authentic. Include a specific action item or challenge."
+            },
+            {
+              "role": "user",
+              "message": "Create a Monday motivation post for the AI Automation Insiders Academy community. Today's theme: Weekly goal setting and momentum building. Include:\n1. Motivational opening\n2. This week's focus area\n3. A specific challenge for members\n4. Community engagement question\n5. Relevant hashtags\n\nKeep it under 250 words but make it inspiring and actionable."
+            }
+          ]
+        }
+      },
+      "name": "Generate Monday Motivation",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [800, 200],
+      "id": "monday-content"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system", 
+              "message": "You are the AI Automation Insiders Academy community manager. Create engaging Tuesday posts focused on AI tools and tutorials. Share practical tool tips, new discoveries, or hands-on tutorials that help members build their AI automation skills."
+            },
+            {
+              "role": "user",
+              "message": "Create a 'Tool Tuesday' post featuring an AI tool that helps with business automation. Include:\n1. Tool name and brief description\n2. Specific use case for idea validation or business building\n3. Step-by-step tutorial (3-4 steps)\n4. Real example or template\n5. Community challenge to try it\n\nMake it practical and immediately actionable. Under 300 words."
+            }
+          ]
+        }
+      },
+      "name": "Generate Tool Tuesday",
+      "type": "@n8n/n8n-nodes-langchain.openAi", 
+      "position": [800, 300],
+      "id": "tuesday-content"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create engaging Wednesday posts for 'Workshop Wednesday' - either announcing live sessions, sharing workshop highlights, or creating interactive learning experiences for the community."
+            },
+            {
+              "role": "user",
+              "message": "Create a Workshop Wednesday post. Choose one:\nA) Announce an upcoming live workshop\nB) Share key insights from recent workshop\nC) Create an interactive workshop-style exercise\n\nInclude:\n1. Clear value proposition\n2. Specific learning outcome\n3. Time commitment\n4. Call to action for participation\n5. Community engagement element\n\nMake it feel exclusive and valuable. Under 250 words."
+            }
+          ]
+        }
+      },
+      "name": "Generate Workshop Wednesday",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [800, 400],
+      "id": "wednesday-content"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create engaging Thursday posts for 'Transformation Thursday' - showcase member success stories, progress updates, or breakthrough moments that inspire others."
+            },
+            {
+              "role": "user", 
+              "message": "Create a Transformation Thursday post. Since no specific member story is available, create an inspirational post about transformation themes:\n1. Before/after mindset shifts\n2. Common breakthrough moments\n3. Progress celebration\n4. Encouragement for those struggling\n5. Community sharing prompt\n\nFocus on the journey from idea procrastinator to business builder. Under 275 words."
+            }
+          ]
+        }
+      },
+      "name": "Generate Transformation Thursday", 
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [800, 500],
+      "id": "thursday-content"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create engaging Friday posts for 'Finish Strong Friday' - celebrate weekly wins, acknowledge progress, and set up positive momentum for the weekend and next week."
+            },
+            {
+              "role": "user",
+              "message": "Create a Finish Strong Friday post that:\n1. Celebrates the week's progress\n2. Acknowledges different types of wins (big and small)\n3. Encourages weekend reflection or light work\n4. Sets positive expectations for next week\n5. Includes community sharing opportunity\n\nMake it celebratory and forward-looking. Include specific prompts for sharing wins. Under 250 words."
+            }
+          ]
+        }
+      },
+      "name": "Generate Finish Strong Friday",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [800, 600], 
+      "id": "friday-content"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/posts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"content\": \"{{$('Generate Monday Motivation').first().json.choices[0].message.content}}\",\n  \"channelId\": \"daily-motivation\",\n  \"pinned\": false\n}",
+        "options": {}
+      },
+      "name": "Post Monday Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1000, 200],
+      "id": "post-monday"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType", 
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/posts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"content\": \"{{$('Generate Tool Tuesday').first().json.choices[0].message.content}}\",\n  \"channelId\": \"ai-transformation-workshop\",\n  \"pinned\": false\n}",
+        "options": {}
+      },
+      "name": "Post Tuesday Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1000, 300],
+      "id": "post-tuesday"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth", 
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/posts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"content\": \"{{$('Generate Workshop Wednesday').first().json.choices[0].message.content}}\",\n  \"channelId\": \"ai-transformation-workshop\",\n  \"pinned\": false\n}",
+        "options": {}
+      },
+      "name": "Post Wednesday Content", 
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1000, 400],
+      "id": "post-wednesday"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi", 
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/posts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"content\": \"{{$('Generate Transformation Thursday').first().json.choices[0].message.content}}\",\n  \"channelId\": \"success-showcase\",\n  \"pinned\": false\n}",
+        "options": {}
+      },
+      "name": "Post Thursday Content",
+      "type": "n8n-nodes-base.httpRequest", 
+      "position": [1000, 500],
+      "id": "post-thursday"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/posts", 
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"content\": \"{{$('Generate Finish Strong Friday').first().json.choices[0].message.content}}\",\n  \"channelId\": \"wins-celebrations\",\n  \"pinned\": false\n}",
+        "options": {}
+      },
+      "name": "Post Friday Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1000, 600],
+      "id": "post-friday"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "appendOrUpdate",
+        "documentId": "{{$parameter.contentTrackingSheetId}}",
+        "sheetName": "DailyPosts",
+        "columnToMatchOn": "Date",
+        "valueToMatchOn": "={{$json.currentDate}}",
+        "valuesToSend": {
+          "specifyColumns": "defineBelow",
+          "columnsToSend": {
+            "values": [
+              {
+                "column": "Date",
+                "value": "={{$json.currentDate}}"
+              },
+              {
+                "column": "Day",
+                "value": "={{$json.currentDay}}" 
+              },
+              {
+                "column": "Content Type",
+                "value": "Daily Engagement"
+              },
+              {
+                "column": "Channel",
+                "value": "Multiple"
+              },
+              {
+                "column": "Status",
+                "value": "Posted"
+              },
+              {
+                "column": "Timestamp",
+                "value": "={{DateTime.now().toISO()}}"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Log Content Activity",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1200, 350],
+      "id": "log-activity"
+    },
+    {
+      "parameters": {
+        "fromEmail": "community@butleraiautomation.com",
+        "toEmail": "admin@butleraiautomation.com",
+        "subject": "✅ Daily Content Posted - {{DateTime.now().toFormat('cccc, MMMM dd')}}",
+        "message": "Daily engagement content has been successfully posted to AI Automation Insiders Academy community.\n\nPosted Content:\n- Day: {{$json.currentDay}}\n- Date: {{$json.currentDate}}\n- Channels: Multiple based on content type\n- Time: {{DateTime.now().toFormat('h:mm a')}}\n\nAll content generated by AI and posted automatically.\n\nNext posting: Tomorrow at 7:00 AM\n\n— AI Automation Insiders Academy Automation System"
+      },
+      "name": "Send Admin Notification",
+      "type": "n8n-nodes-base.emailSend", 
+      "position": [1200, 500],
+      "id": "admin-notification"
+    }
+  ],
+  "connections": {
+    "Daily Trigger (7 AM)": {
+      "main": [
+        [
+          {
+            "node": "Get Current Day Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Current Day Info": {
+      "main": [
+        [
+          {
+            "node": "Is Monday?",
+            "type": "main", 
+            "index": 0
+          },
+          {
+            "node": "Is Tuesday?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Wednesday?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Thursday?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Friday?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Monday?": {
+      "main": [
+        [
+          {
+            "node": "Generate Monday Motivation", 
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Tuesday?": {
+      "main": [
+        [
+          {
+            "node": "Generate Tool Tuesday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Wednesday?": {
+      "main": [
+        [
+          {
+            "node": "Generate Workshop Wednesday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Thursday?": {
+      "main": [
+        [
+          {
+            "node": "Generate Transformation Thursday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Friday?": {
+      "main": [
+        [
+          {
+            "node": "Generate Finish Strong Friday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Monday Motivation": {
+      "main": [
+        [
+          {
+            "node": "Post Monday Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Tool Tuesday": {
+      "main": [
+        [
+          {
+            "node": "Post Tuesday Content", 
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Workshop Wednesday": {
+      "main": [
+        [
+          {
+            "node": "Post Wednesday Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Transformation Thursday": {
+      "main": [
+        [
+          {
+            "node": "Post Thursday Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Finish Strong Friday": {
+      "main": [
+        [
+          {
+            "node": "Post Friday Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Monday Content": {
+      "main": [
+        [
+          {
+            "node": "Log Content Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Tuesday Content": {
+      "main": [
+        [
+          {
+            "node": "Log Content Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Wednesday Content": {
+      "main": [
+        [
+          {
+            "node": "Log Content Activity", 
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Thursday Content": {
+      "main": [
+        [
+          {
+            "node": "Log Content Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Friday Content": {
+      "main": [
+        [
+          {
+            "node": "Log Content Activity",
+            "type": "main", 
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Content Activity": {
+      "main": [
+        [
+          {
+            "node": "Send Admin Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {},
+  "staticData": {},
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z", 
+      "id": "butler-daily-content",
+      "name": "AI Automation Insiders Academy Daily Content"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

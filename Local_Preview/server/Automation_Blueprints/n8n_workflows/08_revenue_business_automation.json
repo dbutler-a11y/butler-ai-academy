@@ -1,0 +1,1093 @@
+{
+  "name": "08 - Revenue & Business Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "revenue-automation-trigger",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1a2b3c4d-5e6f-7g8h-9i0j-k1l2m3n4o5p6",
+      "name": "Revenue Automation Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 200],
+      "webhookId": "revenue-automation-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.event_type }}",
+              "rightValue": "new_subscription",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2b3c4d5e-6f7g-8h9i-0j1k-l2m3n4o5p6q7",
+      "name": "Check if New Subscription",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 200]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "REVENUE_TRACKING_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Subscriptions",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Member_ID": "={{ $json.body.member_id }}",
+            "Member_Name": "={{ $json.body.member_name }}",
+            "Email": "={{ $json.body.member_email }}",
+            "Plan_Type": "={{ $json.body.plan_type || 'AI Automation Insiders Academy Pro' }}",
+            "Monthly_Amount": "={{ $json.body.amount || 97 }}",
+            "Payment_Method": "={{ $json.body.payment_method || 'Stripe' }}",
+            "Subscription_ID": "={{ $json.body.subscription_id }}",
+            "Status": "Active",
+            "Start_Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Next_Billing": "={{ new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] }}",
+            "Referral_Source": "={{ $json.body.referral_source || 'Direct' }}",
+            "Lifetime_Value": "={{ $json.body.amount || 97 }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "3c4d5e6f-7g8h-9i0j-1k2l-m3n4o5p6q7r8",
+      "name": "Log New Subscription",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 150]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 400
+            },
+            {
+              "name": "system",
+              "value": "You are a premium community welcome specialist for AI Automation Insiders Academy. Create personalized welcome messages for new paying members that make them feel valued, outline their benefits, and set expectations for success."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"🎉 NEW PREMIUM MEMBER WELCOME 🎉\\n\\nMember: {{ $json.body.member_name }}\\nPlan: {{ $json.body.plan_type || 'AI Automation Insiders Academy Pro' }}\\nAmount: ${{ $json.body.amount || 97 }}/month\\nSource: {{ $json.body.referral_source || 'Direct signup' }}\\n\\nCreate a warm, premium welcome message that:\\n1. Celebrates their commitment to transformation\\n2. Outlines exclusive benefits they now have access to\\n3. Sets clear expectations for success\\n4. Provides next steps for maximizing value\\n5. Makes them feel part of an elite community\\n\\nKeep it motivational and focused on their journey from procrastinator to successful builder!\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d5e6f7g-8h9i-0j1k-2l3m-n4o5p6q7r8s9",
+      "name": "Generate Premium Welcome",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 150]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $json.body.member_id }}"
+            },
+            {
+              "name": "message",
+              "value": "{{ $node['Generate Premium Welcome'].json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "premium_welcome"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5e6f7g8h-9i0j-1k2l-3m4n-o5p6q7r8s9t0",
+      "name": "Send Premium Welcome DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 150]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/members/{{ $json.body.member_id }}/role",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendMethod": "PATCH",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "role",
+              "value": "premium_member"
+            },
+            {
+              "name": "access_level",
+              "value": "premium"
+            },
+            {
+              "name": "special_channels",
+              "value": "=[\"premium-lounge\", \"exclusive-workshops\", \"mastermind-sessions\"]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6f7g8h9i-0j1k-2l3m-4n5o-p6q7r8s9t0u1",
+      "name": "Grant Premium Access",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 150]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.event_type }}",
+              "rightValue": "payment_failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7g8h9i0j-1k2l-3m4n-5o6p-q7r8s9t0u1v2",
+      "name": "Check if Payment Failed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 400]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REVENUE_TRACKING_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Subscriptions",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Payment_Failed",
+            "Last_Failed_Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Failed_Attempts": "={{ parseInt($json.body.failed_attempts || '1') }}"
+          },
+          "matchingColumns": [
+            {
+              "column": "Subscription_ID",
+              "value": "={{ $json.body.subscription_id }}"
+            }
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "8h9i0j1k-2l3m-4n5o-6p7q-r8s9t0u1v2w3",
+      "name": "Update Payment Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 350]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 300
+            },
+            {
+              "name": "system",
+              "value": "Create supportive payment recovery messages that maintain member relationships while encouraging payment resolution. Be understanding and helpful, not pushy."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Payment Recovery Message for:\\n\\nMember: {{ $json.body.member_name }}\\nPlan: {{ $json.body.plan_type }}\\nFailed Attempts: {{ $json.body.failed_attempts || 1 }}\\nAmount: ${{ $json.body.amount }}\\n\\nCreate a supportive message that:\\n1. Acknowledges the payment issue without judgment\\n2. Offers easy ways to update payment method\\n3. Emphasizes value they'd be missing\\n4. Provides direct support contact\\n5. Shows we care about their success\\n\\nTone: Understanding, helpful, focused on their transformation journey\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9i0j1k2l-3m4n-5o6p-7q8r-s9t0u1v2w3x4",
+      "name": "Generate Payment Recovery Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 350]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $json.body.member_id }}"
+            },
+            {
+              "name": "message",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "payment_recovery"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0j1k2l3m-4n5o-6p7q-8r9s-t0u1v2w3x4y5",
+      "name": "Send Payment Recovery DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 350]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.event_type }}",
+              "rightValue": "monthly_revenue_report",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1k2l3m4n-5o6p-7q8r-9s0t-u1v2w3x4y5z6",
+      "name": "Check if Revenue Report",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 600]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "readRows",
+        "documentId": {
+          "__rl": true,
+          "value": "REVENUE_TRACKING_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Subscriptions",
+          "mode": "name"
+        },
+        "columns": {
+          "specifyColumns": "define",
+          "value": "A:N"
+        },
+        "filters": {},
+        "options": {
+          "rangeDefinition": "detectAutomatically"
+        }
+      },
+      "id": "2l3m4n5o-6p7q-8r9s-0t1u-v2w3x4y5z6a7",
+      "name": "Get Revenue Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 550]
+    },
+    {
+      "parameters": {
+        "jsCode": "const subscriptions = $input.all();\nconst now = new Date();\nconst thisMonth = now.getMonth();\nconst thisYear = now.getFullYear();\nconst lastMonth = thisMonth === 0 ? 11 : thisMonth - 1;\nconst lastMonthYear = thisMonth === 0 ? thisYear - 1 : thisYear;\n\n// Filter active subscriptions\nconst active = subscriptions.filter(s => s.json.Status === 'Active');\nconst total = subscriptions.length;\n\n// Calculate monthly recurring revenue\nconst mrr = active.reduce((sum, s) => sum + parseFloat(s.json.Monthly_Amount || 0), 0);\n\n// New subscriptions this month\nconst thisMonthSubs = subscriptions.filter(s => {\n  const startDate = new Date(s.json.Start_Date);\n  return startDate.getMonth() === thisMonth && startDate.getFullYear() === thisYear;\n});\n\n// Churn analysis\nconst churned = subscriptions.filter(s => \n  s.json.Status === 'Cancelled' || s.json.Status === 'Payment_Failed'\n);\n\n// Revenue by plan type\nconst revenueByPlan = {};\nactive.forEach(s => {\n  const plan = s.json.Plan_Type || 'Unknown';\n  revenueByPlan[plan] = (revenueByPlan[plan] || 0) + parseFloat(s.json.Monthly_Amount || 0);\n});\n\n// Customer lifetime value calculation\nconst avgLifetimeValue = active.reduce((sum, s) => \n  sum + parseFloat(s.json.Lifetime_Value || 0), 0\n) / active.length;\n\n// Referral source analysis\nconst referralSources = {};\nsubscriptions.forEach(s => {\n  const source = s.json.Referral_Source || 'Unknown';\n  referralSources[source] = (referralSources[source] || 0) + 1;\n});\n\n// Growth metrics\nconst growthRate = thisMonthSubs.length / (total - thisMonthSubs.length) * 100;\nconst churnRate = churned.length / total * 100;\n\n// Financial projections\nconst projectedAnnualRevenue = mrr * 12;\nconst avgRevenuePerUser = mrr / active.length;\n\nreturn {\n  report_date: now.toISOString().split('T')[0],\n  total_subscriptions: total,\n  active_subscriptions: active.length,\n  monthly_recurring_revenue: Math.round(mrr),\n  new_subscriptions_this_month: thisMonthSubs.length,\n  churned_subscriptions: churned.length,\n  churn_rate: Math.round(churnRate * 100) / 100,\n  growth_rate: Math.round(growthRate * 100) / 100,\n  revenue_by_plan: revenueByPlan,\n  referral_sources: referralSources,\n  avg_revenue_per_user: Math.round(avgRevenuePerUser),\n  avg_lifetime_value: Math.round(avgLifetimeValue),\n  projected_annual_revenue: Math.round(projectedAnnualRevenue),\n  health_score: Math.round((active.length / total) * 100)\n};"
+      },
+      "id": "3m4n5o6p-7q8r-9s0t-1u2v-w3x4y5z6a7b8",
+      "name": "Calculate Revenue Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 550]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 600
+            },
+            {
+              "name": "system",
+              "value": "You are a business analyst creating executive revenue reports for AI Automation Insiders Academy. Provide clear insights, trends, and actionable recommendations for business growth."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"📊 MONTHLY REVENUE ANALYSIS\\n\\n💰 Key Financial Metrics:\\n- Total Subscriptions: {{ $json.total_subscriptions }}\\n- Active Subscriptions: {{ $json.active_subscriptions }}\\n- Monthly Recurring Revenue: ${{ $json.monthly_recurring_revenue }}\\n- New Subscriptions: {{ $json.new_subscriptions_this_month }}\\n- Churn Rate: {{ $json.churn_rate }}%\\n- Growth Rate: {{ $json.growth_rate }}%\\n- Avg Revenue/User: ${{ $json.avg_revenue_per_user }}\\n- Projected Annual: ${{ $json.projected_annual_revenue }}\\n\\n📈 Revenue by Plan:\\n{{ Object.entries($json.revenue_by_plan).map(([plan, revenue]) => `${plan}: $${revenue}`).join('\\n') }}\\n\\n🎯 Referral Sources:\\n{{ Object.entries($json.referral_sources).map(([source, count]) => `${source}: ${count} members`).join('\\n') }}\\n\\nProvide:\\n1. Revenue health assessment\\n2. Growth trend analysis\\n3. Optimization opportunities\\n4. Strategic recommendations\\n5. Key focus areas for next month\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4n5o6p7q-8r9s-0t1u-2v3w-x4y5z6a7b8c9",
+      "name": "Generate Revenue Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 550]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "REVENUE_TRACKING_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Monthly_Reports",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Report_Date": "={{ $node['Calculate Revenue Metrics'].json.report_date }}",
+            "Total_Subscriptions": "={{ $node['Calculate Revenue Metrics'].json.total_subscriptions }}",
+            "Active_Subscriptions": "={{ $node['Calculate Revenue Metrics'].json.active_subscriptions }}",
+            "MRR": "={{ $node['Calculate Revenue Metrics'].json.monthly_recurring_revenue }}",
+            "New_Subscriptions": "={{ $node['Calculate Revenue Metrics'].json.new_subscriptions_this_month }}",
+            "Churn_Rate": "={{ $node['Calculate Revenue Metrics'].json.churn_rate }}",
+            "Growth_Rate": "={{ $node['Calculate Revenue Metrics'].json.growth_rate }}",
+            "ARPU": "={{ $node['Calculate Revenue Metrics'].json.avg_revenue_per_user }}",
+            "Projected_Annual": "={{ $node['Calculate Revenue Metrics'].json.projected_annual_revenue }}",
+            "Health_Score": "={{ $node['Calculate Revenue Metrics'].json.health_score }}",
+            "AI_Analysis": "={{ $json.content[0].text }}",
+            "Generated_By": "AI_Automation"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "5o6p7q8r-9s0t-1u2v-3w4x-y5z6a7b8c9d0",
+      "name": "Save Revenue Report",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1200, 550]
+    },
+    {
+      "parameters": {
+        "url": "DISCORD_WEBHOOK_URL_FOR_BUSINESS_REPORTS",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "embeds",
+              "value": "=[{\"title\": \"💰 Monthly Revenue Report - {{ $node['Calculate Revenue Metrics'].json.report_date }}\", \"color\": 3066993, \"fields\": [{\"name\": \"💵 MRR\", \"value\": \"${{ $node['Calculate Revenue Metrics'].json.monthly_recurring_revenue }}\", \"inline\": true}, {\"name\": \"👥 Active Subs\", \"value\": \"{{ $node['Calculate Revenue Metrics'].json.active_subscriptions }}\", \"inline\": true}, {\"name\": \"📈 Growth\", \"value\": \"{{ $node['Calculate Revenue Metrics'].json.growth_rate }}%\", \"inline\": true}, {\"name\": \"🎯 New This Month\", \"value\": \"{{ $node['Calculate Revenue Metrics'].json.new_subscriptions_this_month }}\", \"inline\": true}, {\"name\": \"📉 Churn Rate\", \"value\": \"{{ $node['Calculate Revenue Metrics'].json.churn_rate }}%\", \"inline\": true}, {\"name\": \"🏆 Health Score\", \"value\": \"{{ $node['Calculate Revenue Metrics'].json.health_score }}/100\", \"inline\": true}, {\"name\": \"📊 Projected Annual\", \"value\": \"${{ $node['Calculate Revenue Metrics'].json.projected_annual_revenue }}\", \"inline\": false}], \"description\": \"{{ $node['Generate Revenue Report'].json.content[0].text.substring(0, 500) }}...\", \"timestamp\": \"{{ new Date().toISOString() }}\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6p7q8r9s-0t1u-2v3w-4x5y-z6a7b8c9d0e1",
+      "name": "Send Business Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 550]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.event_type }}",
+              "rightValue": "upsell_opportunity",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7q8r9s0t-1u2v-3w4x-5y6z-a7b8c9d0e1f2",
+      "name": "Check if Upsell Opportunity",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 800]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "lookupColumn",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "lookupColumn": "Member_ID",
+        "lookupValue": "={{ $json.body.member_id }}",
+        "options": {}
+      },
+      "id": "8r9s0t1u-2v3w-4x5y-6z7a-b8c9d0e1f2g3",
+      "name": "Get Member Profile",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 750]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 400
+            },
+            {
+              "name": "system",
+              "value": "You are an upsell specialist for AI Automation Insiders Academy. Create personalized upgrade offers based on member behavior and progress. Focus on value, outcomes, and natural progression rather than pushy sales."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"🎯 UPSELL OPPORTUNITY ANALYSIS\\n\\nMember: {{ $json.Name || 'Unknown' }}\\nCurrent Plan: {{ $json.body.current_plan || 'Basic' }}\\nLevel: {{ $json.Current_Level || 'Beginner' }}\\nPoints: {{ $json.Points || '0' }}\\nDays Active: {{ $json.body.days_active || '30' }}\\nEngagement Score: {{ $json.body.engagement_score || '7/10' }}\\nTarget Upsell: {{ $json.body.upsell_target || 'Premium Plan' }}\\n\\nBased on their progress and engagement, create a personalized upsell message that:\\n1. Acknowledges their current progress\\n2. Identifies natural next steps in their journey\\n3. Presents upgrade benefits specific to their needs\\n4. Creates urgency without pressure\\n5. Focuses on transformation outcomes\\n\\nMake it feel like a natural progression, not a sales pitch!\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9s0t1u2v-3w4x-5y6z-7a8b-c9d0e1f2g3h4",
+      "name": "Generate Upsell Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 750]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $json.body.member_id }}"
+            },
+            {
+              "name": "message",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "upsell_opportunity"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0t1u2v3w-4x5y-6z7a-8b9c-d0e1f2g3h4i5",
+      "name": "Send Upsell Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 750]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "REVENUE_TRACKING_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Upsell_Opportunities",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Member_ID": "={{ $node['Revenue Automation Webhook'].json.body.member_id }}",
+            "Member_Name": "={{ $node['Get Member Profile'].json.Name }}",
+            "Current_Plan": "={{ $node['Revenue Automation Webhook'].json.body.current_plan || 'Basic' }}",
+            "Target_Upsell": "={{ $node['Revenue Automation Webhook'].json.body.upsell_target || 'Premium' }}",
+            "Engagement_Score": "={{ $node['Revenue Automation Webhook'].json.body.engagement_score || 'N/A' }}",
+            "Days_Active": "={{ $node['Revenue Automation Webhook'].json.body.days_active || '30' }}",
+            "Message_Sent": "Yes",
+            "Status": "Sent",
+            "Follow_Up_Date": "={{ new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] }}",
+            "Conversion_Probability": "{{ $node['Revenue Automation Webhook'].json.body.probability || 'Medium' }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "1u2v3w4x-5y6z-7a8b-9c0d-e1f2g3h4i5j6",
+      "name": "Log Upsell Attempt",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1200, 750]
+    },
+    {
+      "parameters": {
+        "cron": "0 9 1 * *",
+        "triggerAtStartup": false
+      },
+      "id": "2v3w4x5y-6z7a-8b9c-0d1e-f2g3h4i5j6k7",
+      "name": "Monthly Revenue Report Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 600]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "event_type",
+              "value": "monthly_revenue_report"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3w4x5y6z-7a8b-9c0d-1e2f-g3h4i5j6k7l8",
+      "name": "Set Revenue Report Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [300, 600]
+    },
+    {
+      "parameters": {
+        "cron": "0 14 * * 3",
+        "triggerAtStartup": false
+      },
+      "id": "4x5y6z7a-8b9c-0d1e-2f3g-h4i5j6k7l8m9",
+      "name": "Weekly Upsell Check Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 800]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "readRows",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "columns": {
+          "specifyColumns": "define",
+          "value": "A:L"
+        },
+        "filters": {},
+        "options": {
+          "rangeDefinition": "detectAutomatically"
+        }
+      },
+      "id": "5y6z7a8b-9c0d-1e2f-3g4h-i5j6k7l8m9n0",
+      "name": "Get Upsell Candidates",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [300, 800]
+    }
+  ],
+  "connections": {
+    "Revenue Automation Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check if New Subscription",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Payment Failed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Revenue Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Upsell Opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if New Subscription": {
+      "main": [
+        [
+          {
+            "node": "Log New Subscription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log New Subscription": {
+      "main": [
+        [
+          {
+            "node": "Generate Premium Welcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Premium Welcome": {
+      "main": [
+        [
+          {
+            "node": "Send Premium Welcome DM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Premium Welcome DM": {
+      "main": [
+        [
+          {
+            "node": "Grant Premium Access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Payment Failed": {
+      "main": [
+        [
+          {
+            "node": "Update Payment Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Payment Status": {
+      "main": [
+        [
+          {
+            "node": "Generate Payment Recovery Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Payment Recovery Message": {
+      "main": [
+        [
+          {
+            "node": "Send Payment Recovery DM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Revenue Report": {
+      "main": [
+        [
+          {
+            "node": "Get Revenue Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Revenue Data": {
+      "main": [
+        [
+          {
+            "node": "Calculate Revenue Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Revenue Metrics": {
+      "main": [
+        [
+          {
+            "node": "Generate Revenue Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Revenue Report": {
+      "main": [
+        [
+          {
+            "node": "Save Revenue Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Revenue Report": {
+      "main": [
+        [
+          {
+            "node": "Send Business Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Upsell Opportunity": {
+      "main": [
+        [
+          {
+            "node": "Get Member Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Member Profile": {
+      "main": [
+        [
+          {
+            "node": "Generate Upsell Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Upsell Message": {
+      "main": [
+        [
+          {
+            "node": "Send Upsell Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Upsell Message": {
+      "main": [
+        [
+          {
+            "node": "Log Upsell Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monthly Revenue Report Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Revenue Report Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Revenue Report Data": {
+      "main": [
+        [
+          {
+            "node": "Check if Revenue Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Upsell Check Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Upsell Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "revenue-automation",
+      "name": "Revenue & Business Automation"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

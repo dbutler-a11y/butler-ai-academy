@@ -1,0 +1,1099 @@
+{
+  "name": "07 - Community Management & Moderation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "moderation-trigger",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1a2b3c4d-5e6f-7g8h-9i0j-k1l2m3n4o5p6",
+      "name": "Moderation Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 200],
+      "webhookId": "moderation-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.event_type }}",
+              "rightValue": "new_post",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2b3c4d5e-6f7g-8h9i-0j1k-l2m3n4o5p6q7",
+      "name": "Check if New Post",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 300
+            },
+            {
+              "name": "system",
+              "value": "You are a content moderation assistant for AI Automation Insiders Academy. Analyze posts for: 1) Spam/promotional content 2) Inappropriate language 3) Off-topic discussions 4) Potential scams 5) Negativity/toxicity. Be supportive of learning and genuine questions. Return JSON: {\"safe\": boolean, \"confidence\": 0.95, \"issues\": [\"issue1\"], \"action\": \"approve/flag/remove\", \"reason\": \"explanation\"}"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Analyze this post for community safety:\\n\\nAuthor: {{ $json.body.author_name || 'Anonymous' }} (Level: {{ $json.body.author_level || 'Unknown' }})\\nChannel: {{ $json.body.channel_name || 'General' }}\\nContent: {{ $json.body.post_content }}\\n\\nCommunity Focus: AI automation education, idea development, supportive learning environment\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3c4d5e6f-7g8h-9i0j-1k2l-m3n4o5p6q7r8",
+      "name": "Analyze Post Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 150]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "MODERATION_LOG_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Content_Review",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Time": "={{ new Date().toISOString().split('T')[1].split('.')[0] }}",
+            "Post_ID": "={{ $node['Moderation Webhook'].json.body.post_id }}",
+            "Author": "={{ $node['Moderation Webhook'].json.body.author_name }}",
+            "Channel": "={{ $node['Moderation Webhook'].json.body.channel_name }}",
+            "Content_Preview": "={{ $node['Moderation Webhook'].json.body.post_content.substring(0, 100) + '...' }}",
+            "Safety_Score": "={{ JSON.parse($json.content[0].text).confidence }}",
+            "Action_Taken": "={{ JSON.parse($json.content[0].text).action }}",
+            "Issues_Found": "={{ JSON.parse($json.content[0].text).issues.join(', ') }}",
+            "AI_Reason": "={{ JSON.parse($json.content[0].text).reason }}",
+            "Status": "={{ JSON.parse($json.content[0].text).safe ? 'Approved' : 'Flagged' }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "4d5e6f7g-8h9i-0j1k-2l3m-n4o5p6q7r8s9",
+      "name": "Log Moderation Decision",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [800, 150]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ JSON.parse($node['Analyze Post Content'].json.content[0].text).action }}",
+              "rightValue": "flag",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "5e6f7g8h-9i0j-1k2l-3m4n-o5p6q7r8s9t0",
+      "name": "Check if Flagged",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 100]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 200
+            },
+            {
+              "name": "system",
+              "value": "Create a gentle, educational moderation message. Be supportive and explain community guidelines while encouraging positive participation. Focus on education over punishment."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create a moderation message for this situation:\\n\\nIssues found: {{ JSON.parse($node['Analyze Post Content'].json.content[0].text).issues.join(', ') }}\\nReason: {{ JSON.parse($node['Analyze Post Content'].json.content[0].text).reason }}\\nAuthor: {{ $node['Moderation Webhook'].json.body.author_name }}\\n\\nMake it educational and supportive, explaining our community values around AI automation learning and mutual support.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6f7g8h9i-0j1k-2l3m-4n5o-p6q7r8s9t0u1",
+      "name": "Generate Moderation Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 100]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $node['Moderation Webhook'].json.body.author_id }}"
+            },
+            {
+              "name": "message",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "moderation_guidance"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7g8h9i0j-1k2l-3m4n-5o6p-q7r8s9t0u1v2",
+      "name": "Send Guidance DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ JSON.parse($node['Analyze Post Content'].json.content[0].text).safe }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8h9i0j1k-2l3m-4n5o-6p7q-r8s9t0u1v2w3",
+      "name": "Check if Helpful Post",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 150
+            },
+            {
+              "name": "system",
+              "value": "Create encouraging responses to helpful community posts. Be genuine, specific, and motivational. Help build community momentum."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create an encouraging response to this helpful post:\\n\\nAuthor: {{ $node['Moderation Webhook'].json.body.author_name }}\\nContent: {{ $node['Moderation Webhook'].json.body.post_content }}\\nChannel: {{ $node['Moderation Webhook'].json.body.channel_name }}\\n\\nMake it specific to their contribution and encourage continued participation. Keep it under 100 words.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9i0j1k2l-3m4n-5o6p-7q8r-s9t0u1v2w3x4",
+      "name": "Generate Encouragement",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 200]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/posts/{{ $node['Moderation Webhook'].json.body.post_id }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "comment_type",
+              "value": "community_support"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0j1k2l3m-4n5o-6p7q-8r9s-t0u1v2w3x4y5",
+      "name": "Post Encouraging Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.event_type }}",
+              "rightValue": "member_report",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1k2l3m4n-5o6p-7q8r-9s0t-u1v2w3x4y5z6",
+      "name": "Check if Member Report",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 400]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "MODERATION_LOG_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Member_Reports",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString().split('T')[0] }}",
+            "Time": "={{ new Date().toISOString().split('T')[1].split('.')[0] }}",
+            "Reporter_ID": "={{ $json.body.reporter_id }}",
+            "Reporter_Name": "={{ $json.body.reporter_name }}",
+            "Reported_ID": "={{ $json.body.reported_member_id }}",
+            "Reported_Name": "={{ $json.body.reported_member_name }}",
+            "Issue_Type": "={{ $json.body.issue_type || 'General Concern' }}",
+            "Description": "={{ $json.body.report_description }}",
+            "Content_Reference": "={{ $json.body.content_link || 'N/A' }}",
+            "Status": "Under_Review",
+            "Priority": "{{ $json.body.severity || 'Medium' }}",
+            "Assigned_To": "Community_Manager"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "2l3m4n5o-6p7q-8r9s-0t1u-v2w3x4y5z6a7",
+      "name": "Log Member Report",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 350]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 400
+            },
+            {
+              "name": "system",
+              "value": "You are a community manager reviewing member reports. Provide objective analysis and recommend appropriate actions. Consider the community's educational focus and supportive environment."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Member Report Analysis:\\n\\nReporter: {{ $json.body.reporter_name }}\\nReported Member: {{ $json.body.reported_member_name }}\\nIssue Type: {{ $json.body.issue_type }}\\nDescription: {{ $json.body.report_description }}\\nSeverity: {{ $json.body.severity }}\\n\\nProvide:\\n1. Issue severity assessment (Low/Medium/High)\\n2. Recommended action\\n3. Investigation priorities\\n4. Response to reporter\\n5. Timeline for resolution\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3m4n5o6p-7q8r-9s0t-1u2v-w3x4y5z6a7b8",
+      "name": "Analyze Member Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 350]
+    },
+    {
+      "parameters": {
+        "url": "DISCORD_WEBHOOK_URL_FOR_ADMIN_ALERTS",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "embeds",
+              "value": "=[{\"title\": \"🚨 Member Report - {{ $node['Moderation Webhook'].json.body.severity || 'Medium' }} Priority\", \"color\": 16711680, \"fields\": [{\"name\": \"Reporter\", \"value\": \"{{ $node['Moderation Webhook'].json.body.reporter_name }}\", \"inline\": true}, {\"name\": \"Reported Member\", \"value\": \"{{ $node['Moderation Webhook'].json.body.reported_member_name }}\", \"inline\": true}, {\"name\": \"Issue Type\", \"value\": \"{{ $node['Moderation Webhook'].json.body.issue_type }}\", \"inline\": true}, {\"name\": \"Description\", \"value\": \"{{ $node['Moderation Webhook'].json.body.report_description.substring(0, 200) }}...\", \"inline\": false}, {\"name\": \"AI Analysis\", \"value\": \"{{ $json.content[0].text.substring(0, 300) }}...\", \"inline\": false}], \"timestamp\": \"{{ new Date().toISOString() }}\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4n5o6p7q-8r9s-0t1u-2v3w-x4y5z6a7b8c9",
+      "name": "Alert Admin Team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 350]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 150
+            },
+            {
+              "name": "system",
+              "value": "Create a professional acknowledgment message for members who report issues. Thank them for maintaining community standards and assure them of action."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Create an acknowledgment message for {{ $node['Moderation Webhook'].json.body.reporter_name }} who reported a {{ $node['Moderation Webhook'].json.body.issue_type }} issue. Thank them for their vigilance and assure them we're taking action. Be professional and appreciative.\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5o6p7q8r-9s0t-1u2v-3w4x-y5z6a7b8c9d0",
+      "name": "Generate Reporter Thanks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 350]
+    },
+    {
+      "parameters": {
+        "url": "SKOOL_API_ENDPOINT/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $credentials.skoolApi.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient_id",
+              "value": "={{ $node['Moderation Webhook'].json.body.reporter_id }}"
+            },
+            {
+              "name": "message",
+              "value": "{{ $json.content[0].text }}"
+            },
+            {
+              "name": "message_type",
+              "value": "report_acknowledgment"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6p7q8r9s-0t1u-2v3w-4x5y-z6a7b8c9d0e1",
+      "name": "Send Reporter Thanks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 350]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.event_type }}",
+              "rightValue": "engagement_check",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7q8r9s0t-1u2v-3w4x-5y6z-a7b8c9d0e1f2",
+      "name": "Check if Engagement Monitoring",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 600]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "readRows",
+        "documentId": {
+          "__rl": true,
+          "value": "MEMBER_DATABASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "columns": {
+          "specifyColumns": "define",
+          "value": "A:L"
+        },
+        "filters": {},
+        "options": {
+          "rangeDefinition": "detectAutomatically"
+        }
+      },
+      "id": "8r9s0t1u-2v3w-4x5y-6z7a-b8c9d0e1f2g3",
+      "name": "Get Community Metrics",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [600, 550]
+    },
+    {
+      "parameters": {
+        "jsCode": "const members = $input.all();\nconst now = new Date();\nconst oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);\nconst twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);\nconst oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);\n\n// Categorize members by activity\nconst activeThisWeek = members.filter(m => \n  m.json.Last_Activity && new Date(m.json.Last_Activity) >= oneWeekAgo\n).length;\n\nconst activeLastTwoWeeks = members.filter(m => \n  m.json.Last_Activity && new Date(m.json.Last_Activity) >= twoWeeksAgo\n).length;\n\nconst churningMembers = members.filter(m => \n  m.json.Last_Activity && \n  new Date(m.json.Last_Activity) < twoWeeksAgo && \n  new Date(m.json.Last_Activity) >= oneMonthAgo\n).map(m => ({\n  name: m.json.Name,\n  id: m.json.Member_ID,\n  last_activity: m.json.Last_Activity,\n  level: m.json.Current_Level,\n  points: m.json.Points\n}));\n\nconst newMembers = members.filter(m => \n  m.json.Join_Date && new Date(m.json.Join_Date) >= oneWeekAgo\n).map(m => ({\n  name: m.json.Name,\n  id: m.json.Member_ID,\n  join_date: m.json.Join_Date,\n  activity_count: parseInt(m.json.Total_Activities || '0')\n}));\n\n// Calculate engagement trends\nconst engagementRate = (activeThisWeek / members.length * 100).toFixed(1);\nconst growthRate = (newMembers.length / members.length * 100).toFixed(1);\nconst churnRisk = (churningMembers.length / members.length * 100).toFixed(1);\n\n// Identify members needing attention\nconst needsAttention = churningMembers.concat(\n  newMembers.filter(m => m.activity_count < 2)\n);\n\nreturn {\n  total_members: members.length,\n  active_this_week: activeThisWeek,\n  engagement_rate: parseFloat(engagementRate),\n  new_members_count: newMembers.length,\n  growth_rate: parseFloat(growthRate),\n  churning_members: churningMembers.length,\n  churn_risk: parseFloat(churnRisk),\n  members_needing_attention: needsAttention,\n  health_score: Math.round((activeThisWeek / members.length) * 100),\n  analysis_date: now.toISOString().split('T')[0]\n};"
+      },
+      "id": "9s0t1u2v-3w4x-5y6z-7a8b-c9d0e1f2g3h4",
+      "name": "Analyze Community Health",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 550]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{ $credentials.anthropicApi.apiKey }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 500
+            },
+            {
+              "name": "system",
+              "value": "Create a community health report for AI Automation Insiders Academy management. Focus on actionable insights, member engagement trends, and recommendations for improvement."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"📊 COMMUNITY HEALTH ANALYSIS\\n\\n📈 Key Metrics:\\n- Total Members: {{ $json.total_members }}\\n- Active This Week: {{ $json.active_this_week }} ({{ $json.engagement_rate }}%)\\n- New Members: {{ $json.new_members_count }} ({{ $json.growth_rate }}% growth)\\n- Churning Members: {{ $json.churning_members }} ({{ $json.churn_risk }}% risk)\\n- Health Score: {{ $json.health_score }}/100\\n\\n🔍 Members Needing Attention: {{ $json.members_needing_attention.length }}\\n\\nProvide:\\n1. Health assessment\\n2. Key trends and insights\\n3. Specific action recommendations\\n4. Focus areas for next week\\n5. Success indicators to monitor\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0t1u2v3w-4x5y-6z7a-8b9c-d0e1f2g3h4i5",
+      "name": "Generate Health Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 550]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "COMMUNITY_HEALTH_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Weekly_Health_Reports",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $node['Analyze Community Health'].json.analysis_date }}",
+            "Total_Members": "={{ $node['Analyze Community Health'].json.total_members }}",
+            "Active_Members": "={{ $node['Analyze Community Health'].json.active_this_week }}",
+            "Engagement_Rate": "={{ $node['Analyze Community Health'].json.engagement_rate }}",
+            "New_Members": "={{ $node['Analyze Community Health'].json.new_members_count }}",
+            "Growth_Rate": "={{ $node['Analyze Community Health'].json.growth_rate }}",
+            "Churn_Risk": "={{ $node['Analyze Community Health'].json.churn_risk }}",
+            "Health_Score": "={{ $node['Analyze Community Health'].json.health_score }}",
+            "Members_Need_Attention": "={{ $node['Analyze Community Health'].json.members_needing_attention.length }}",
+            "AI_Analysis": "={{ $json.content[0].text }}",
+            "Status": "Generated"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "1u2v3w4x-5y6z-7a8b-9c0d-e1f2g3h4i5j6",
+      "name": "Save Health Report",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1200, 550]
+    },
+    {
+      "parameters": {
+        "url": "DISCORD_WEBHOOK_URL_FOR_MANAGEMENT",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "embeds",
+              "value": "=[{\"title\": \"📊 Weekly Community Health Report\", \"color\": 3447003, \"fields\": [{\"name\": \"👥 Total Members\", \"value\": \"{{ $node['Analyze Community Health'].json.total_members }}\", \"inline\": true}, {\"name\": \"⚡ Active This Week\", \"value\": \"{{ $node['Analyze Community Health'].json.active_this_week }} ({{ $node['Analyze Community Health'].json.engagement_rate }}%)\", \"inline\": true}, {\"name\": \"🆕 New Members\", \"value\": \"{{ $node['Analyze Community Health'].json.new_members_count }}\", \"inline\": true}, {\"name\": \"🎯 Health Score\", \"value\": \"{{ $node['Analyze Community Health'].json.health_score }}/100\", \"inline\": true}, {\"name\": \"⚠️ Need Attention\", \"value\": \"{{ $node['Analyze Community Health'].json.members_needing_attention.length }} members\", \"inline\": true}, {\"name\": \"📈 Churn Risk\", \"value\": \"{{ $node['Analyze Community Health'].json.churn_risk }}%\", \"inline\": true}], \"description\": \"{{ $node['Generate Health Report'].json.content[0].text.substring(0, 500) }}...\", \"timestamp\": \"{{ new Date().toISOString() }}\"}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2v3w4x5y-6z7a-8b9c-0d1e-f2g3h4i5j6k7",
+      "name": "Send Management Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 550]
+    },
+    {
+      "parameters": {
+        "cron": "0 9 * * 1",
+        "triggerAtStartup": false
+      },
+      "id": "3w4x5y6z-7a8b-9c0d-1e2f-g3h4i5j6k7l8",
+      "name": "Weekly Health Check Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 600]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "event_type",
+              "value": "engagement_check"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4x5y6z7a-8b9c-0d1e-2f3g-h4i5j6k7l8m9",
+      "name": "Set Health Check Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [300, 600]
+    }
+  ],
+  "connections": {
+    "Moderation Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check if New Post",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Member Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Engagement Monitoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if New Post": {
+      "main": [
+        [
+          {
+            "node": "Analyze Post Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Post Content": {
+      "main": [
+        [
+          {
+            "node": "Log Moderation Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Moderation Decision": {
+      "main": [
+        [
+          {
+            "node": "Check if Flagged",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Helpful Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Flagged": {
+      "main": [
+        [
+          {
+            "node": "Generate Moderation Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Moderation Message": {
+      "main": [
+        [
+          {
+            "node": "Send Guidance DM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Helpful Post": {
+      "main": [
+        [
+          {
+            "node": "Generate Encouragement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Encouragement": {
+      "main": [
+        [
+          {
+            "node": "Post Encouraging Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Member Report": {
+      "main": [
+        [
+          {
+            "node": "Log Member Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Member Report": {
+      "main": [
+        [
+          {
+            "node": "Analyze Member Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Member Report": {
+      "main": [
+        [
+          {
+            "node": "Alert Admin Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Admin Team": {
+      "main": [
+        [
+          {
+            "node": "Generate Reporter Thanks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Reporter Thanks": {
+      "main": [
+        [
+          {
+            "node": "Send Reporter Thanks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Engagement Monitoring": {
+      "main": [
+        [
+          {
+            "node": "Get Community Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Community Metrics": {
+      "main": [
+        [
+          {
+            "node": "Analyze Community Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Community Health": {
+      "main": [
+        [
+          {
+            "node": "Generate Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Health Report": {
+      "main": [
+        [
+          {
+            "node": "Save Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Health Report": {
+      "main": [
+        [
+          {
+            "node": "Send Management Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Health Check Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Health Check Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Health Check Data": {
+      "main": [
+        [
+          {
+            "node": "Check if Engagement Monitoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "moderation",
+      "name": "Community Management"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

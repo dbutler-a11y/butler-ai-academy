@@ -1,0 +1,488 @@
+{
+  "name": "AI Automation Insiders Academy - Member Onboarding Sequence",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "GET",
+        "url": "https://www.skool.com/api/community/members",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "name": "Get New Skool Members",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [200, 300],
+      "id": "skool-member-trigger",
+      "continueOnFail": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "dateTime": [
+            {
+              "value1": "={{$json.joinedAt}}",
+              "value2": "={{DateTime.now().minus({hours: 1}).toISO()}}",
+              "operation": "after"
+            }
+          ]
+        }
+      },
+      "name": "Check If New Member (Last Hour)",
+      "type": "n8n-nodes-base.if",
+      "position": [400, 300],
+      "id": "new-member-check"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "memberName",
+              "value": "={{$json.displayName}}"
+            },
+            {
+              "name": "memberEmail", 
+              "value": "={{$json.email}}"
+            },
+            {
+              "name": "memberId",
+              "value": "={{$json.id}}"
+            },
+            {
+              "name": "joinDate",
+              "value": "={{$json.joinedAt}}"
+            },
+            {
+              "name": "membershipTier",
+              "value": "={{$json.membershipLevel}}"
+            }
+          ]
+        }
+      },
+      "name": "Extract Member Data",
+      "type": "n8n-nodes-base.set",
+      "position": [600, 300],
+      "id": "extract-member-data"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create a personalized welcome message for new members. Be warm, encouraging, and specific about their transformation journey from idea procrastinator to successful business builder."
+            },
+            {
+              "role": "user", 
+              "message": "Create a personalized welcome message for {{$json.memberName}} who just joined at the {{$json.membershipTier}} level. Make it feel personal and exciting about their AI automation journey. Include next steps and community guidelines. Keep it under 200 words but engaging."
+            }
+          ]
+        }
+      },
+      "name": "Generate Personalized Welcome Message",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [800, 200],
+      "id": "generate-welcome-message"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType", 
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/posts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"content\": \"🎉 Welcome to AI Automation Insiders Academy, {{$json.memberName}}! \\n\\n{{$('Generate Personalized Welcome Message').first().json.choices[0].message.content}}\\n\\n🚀 Ready to transform from idea procrastinator to business builder? Let's go!\\n\\n#Welcome #NewMember #AIAutomation\",\n  \"channelId\": \"welcome-center\",\n  \"mentionMembers\": [\"{{$json.memberId}}\"]\n}",
+        "options": {}
+      },
+      "name": "Post Welcome Message to Community",
+      "type": "n8n-nodes-base.httpRequest", 
+      "position": [1000, 200],
+      "id": "post-welcome-message"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "appendOrUpdate",
+        "documentId": "{{$parameter.memberDatabaseSheetId}}",
+        "sheetName": "Members",
+        "columnToMatchOn": "Member ID",
+        "valueToMatchOn": "={{$json.memberId}}",
+        "valuesToSend": {
+          "specifyColumns": "defineBelow",
+          "columnsToSend": {
+            "values": [
+              {
+                "column": "Member ID",
+                "value": "={{$json.memberId}}"
+              },
+              {
+                "column": "Name", 
+                "value": "={{$json.memberName}}"
+              },
+              {
+                "column": "Email",
+                "value": "={{$json.memberEmail}}"
+              },
+              {
+                "column": "Join Date",
+                "value": "={{$json.joinDate}}"
+              },
+              {
+                "column": "Membership Tier", 
+                "value": "={{$json.membershipTier}}"
+              },
+              {
+                "column": "Status",
+                "value": "Active - Onboarding"
+              },
+              {
+                "column": "Last Activity",
+                "value": "={{DateTime.now().toISO()}}"
+              },
+              {
+                "column": "Onboarding Stage",
+                "value": "1 - Welcome Sent"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Add to Member Database",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [800, 400],
+      "id": "add-to-database"
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@butleraiautomation.com",
+        "toEmail": "={{$json.memberEmail}}",
+        "subject": "🤖 Welcome to AI Automation Insiders Academy - Your Journey Starts Now!",
+        "emailType": "html",
+        "message": "<html><body style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;\"> \n<div style=\"background: linear-gradient(135deg, #2563EB, #10B981); padding: 2rem; text-align: center; color: white;\">\n  <h1>🤖 Welcome to AI Automation Insiders Academy!</h1>\n  <p>Hey {{$json.memberName}}, ready to transform your half-baked ideas into AI-powered businesses?</p>\n</div>\n\n<div style=\"padding: 2rem;\">\n  <h2>🎯 Your Transformation Journey Starts Now</h2>\n  <p>You've just joined an exclusive community of entrepreneurs who are tired of being \"idea procrastinators\" and ready to become business builders.</p>\n  \n  <h3>📚 Your First Week Roadmap:</h3>\n  <ul>\n    <li><strong>Day 1:</strong> Complete your profile and introduce yourself</li>\n    <li><strong>Day 2:</strong> Join the \"Idea Excavation Zone\" and share your top 3 business ideas</li> \n    <li><strong>Day 3:</strong> Attend your first live workshop (check calendar)</li>\n    <li><strong>Day 4:</strong> Get matched with your accountability buddy</li>\n    <li><strong>Day 5:</strong> Complete the \"AI Discovery Challenge\"</li>\n  </ul>\n  \n  <h3>🎁 Your Starter Pack:</h3>\n  <ul>\n    <li>✅ Idea Audit Worksheet (attached)</li>\n    <li>✅ AI Tools Quick Start Guide</li> \n    <li>✅ Community Guidelines & Navigation</li>\n    <li>✅ Access to Week 1 Curriculum</li>\n  </ul>\n  \n  <div style=\"background: #F8FAFC; padding: 1.5rem; border-radius: 8px; margin: 1.5rem 0;\">\n    <h3 style=\"color: #2563EB;\">🔥 Remember: You're Not Alone!</h3>\n    <p>This community is designed to prevent the usual \"buy and abandon\" pattern. We'll be checking in with you regularly and celebrating every win along the way.</p>\n  </div>\n  \n  <div style=\"text-align: center; margin: 2rem 0;\">\n    <a href=\"https://butleraiautomation.skool.com\" style=\"background: #2563EB; color: white; padding: 1rem 2rem; text-decoration: none; border-radius: 8px; font-weight: bold;\">👉 Enter the Community Now</a>\n  </div>\n  \n  <p>Questions? Just reply to this email or post in the community. I personally read every message!</p>\n  \n  <p>Let's build something amazing together! 🚀</p>\n  \n  <p>— Your AI Automation Insiders Academy Team</p>\n</div>\n</body></html>",
+        "attachments": "data",
+        "additionalFields": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "idea_audit_worksheet"
+              },
+              {
+                "property": "ai_tools_guide" 
+              }
+            ]
+          }
+        }
+      },
+      "name": "Send Welcome Email Sequence",
+      "type": "n8n-nodes-base.emailSend",
+      "position": [1000, 400],
+      "id": "send-welcome-email"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are an expert at creating personalized introduction prompts for community members. Create engaging prompts that help new members share their background and connect with others."
+            },
+            {
+              "role": "user",
+              "message": "Create a personalized introduction prompt for {{$json.memberName}} in the AI Automation Insiders Academy community. Make it encouraging and specific to someone joining an AI automation community focused on turning ideas into businesses. Include questions about their background, current ideas, and goals. Keep it friendly and not overwhelming."
+            }
+          ]
+        }
+      },
+      "name": "Generate Introduction Prompt",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [600, 600],
+      "id": "generate-intro-prompt"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth", 
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/posts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"content\": \"👋 {{$json.memberName}}, we'd love to get to know you better!\\n\\n{{$('Generate Introduction Prompt').first().json.choices[0].message.content}}\\n\\n💬 Community - help us welcome {{$json.memberName}} by sharing your own journey and offering advice!\\n\\n#Introductions #Welcome #CommunityLove\",\n  \"channelId\": \"welcome-center\",\n  \"mentionMembers\": [\"{{$json.memberId}}\"]\n}",
+        "options": {}
+      },
+      "name": "Post Introduction Prompt",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [800, 600],
+      "id": "post-intro-prompt"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "lookup",
+        "documentId": "{{$parameter.memberDatabaseSheetId}}",
+        "sheetName": "AccountabilityBuddies", 
+        "lookupColumn": "Status",
+        "lookupValue": "Available",
+        "options": {}
+      },
+      "name": "Find Available Accountability Buddy",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [600, 800],
+      "id": "find-buddy"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.Status}}",
+              "value2": "Available",
+              "operation": "equal"
+            }
+          ]
+        }
+      },
+      "name": "Check If Buddy Available",
+      "type": "n8n-nodes-base.if",
+      "position": [800, 800],
+      "id": "check-buddy-available"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi", 
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"recipientId\": \"{{$json.memberId}}\",\n  \"content\": \"🤝 Great news! We've found you an accountability buddy: {{$('Find Available Accountability Buddy').first().json.BuddyName}}!\\n\\nThey're also at a similar stage in their AI automation journey. I'll be connecting you both in a group message shortly so you can start supporting each other.\\n\\nYour buddy system is one of the most powerful parts of our community - studies show you're 65% more likely to achieve your goals with an accountability partner!\\n\\nGet ready to build something amazing together! 🚀\"\n}",
+        "options": {}
+      },
+      "name": "Send Buddy Assignment Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1000, 800],
+      "id": "send-buddy-message"
+    },
+    {
+      "parameters": {
+        "unit": "hours",
+        "amount": 48
+      },
+      "name": "Wait 48 Hours",
+      "type": "n8n-nodes-base.wait",
+      "position": [1200, 300],
+      "id": "wait-48-hours"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST", 
+        "url": "https://www.skool.com/api/community/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"recipientId\": \"{{$json.memberId}}\",\n  \"content\": \"👋 Hey {{$json.memberName}}! Just checking in on your first 48 hours in AI Automation Insiders Academy.\\n\\n✅ How's the onboarding going?\\n✅ Have you had a chance to explore the community?\\n✅ Any questions about getting started with Week 1?\\n\\n💡 Quick tip: The most successful members are the ones who engage early and often. Even 10 minutes a day in the community makes a huge difference!\\n\\nNeed any help or have questions? Just reply here - I read every message personally!\\n\\n🚀 Ready to transform those half-baked ideas into real businesses?\"\n}",
+        "options": {}
+      },
+      "name": "Send 48-Hour Check-in",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1400, 300],
+      "id": "send-checkin"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "update",
+        "documentId": "{{$parameter.memberDatabaseSheetId}}",
+        "sheetName": "Members",
+        "columnToMatchOn": "Member ID",
+        "valueToMatchOn": "={{$json.memberId}}",
+        "valuesToSend": {
+          "specifyColumns": "defineBelow",
+          "columnsToSend": {
+            "values": [
+              {
+                "column": "Onboarding Stage",
+                "value": "2 - 48hr Check-in Sent"
+              },
+              {
+                "column": "Last Contact",
+                "value": "={{DateTime.now().toISO()}}"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Update Onboarding Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1400, 500],
+      "id": "update-onboarding-status"
+    }
+  ],
+  "connections": {
+    "Get New Skool Members": {
+      "main": [
+        [
+          {
+            "node": "Check If New Member (Last Hour)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If New Member (Last Hour)": {
+      "main": [
+        [
+          {
+            "node": "Extract Member Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Member Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Personalized Welcome Message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Add to Member Database", 
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Introduction Prompt",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find Available Accountability Buddy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Personalized Welcome Message": {
+      "main": [
+        [
+          {
+            "node": "Post Welcome Message to Community",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Member Database": {
+      "main": [
+        [
+          {
+            "node": "Send Welcome Email Sequence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Introduction Prompt": {
+      "main": [
+        [
+          {
+            "node": "Post Introduction Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Available Accountability Buddy": {
+      "main": [
+        [
+          {
+            "node": "Check If Buddy Available",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If Buddy Available": {
+      "main": [
+        [
+          {
+            "node": "Send Buddy Assignment Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Welcome Message to Community": {
+      "main": [
+        [
+          {
+            "node": "Wait 48 Hours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 48 Hours": {
+      "main": [
+        [
+          {
+            "node": "Send 48-Hour Check-in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 48-Hour Check-in": {
+      "main": [
+        [
+          {
+            "node": "Update Onboarding Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {},
+  "staticData": {},
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "butler-onboarding",
+      "name": "AI Automation Insiders Academy Onboarding"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

@@ -1,0 +1,638 @@
+{
+  "name": "AI Automation Insiders Academy - Member Progress Tracking & Nudges",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression", 
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "name": "Weekly Check Trigger (Monday 9 AM)",
+      "type": "n8n-nodes-base.cron",
+      "position": [200, 300],
+      "id": "weekly-trigger"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "readRows",
+        "documentId": "{{$parameter.memberDatabaseSheetId}}",
+        "sheetName": "Members", 
+        "options": {}
+      },
+      "name": "Get All Members",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [400, 300],
+      "id": "get-members"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "GET",
+        "url": "https://www.skool.com/api/community/members/{{$json[\"Member ID\"]}}/activity",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "name": "Get Member Activity",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [600, 300],
+      "id": "get-activity"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "memberId",
+              "value": "={{$('Get All Members').item.json[\"Member ID\"]}}"
+            },
+            {
+              "name": "memberName",
+              "value": "={{$('Get All Members').item.json[\"Name\"]}}"
+            },
+            {
+              "name": "memberEmail", 
+              "value": "={{$('Get All Members').item.json[\"Email\"]}}"
+            },
+            {
+              "name": "memberTier",
+              "value": "={{$('Get All Members').item.json[\"Membership Tier\"]}}"
+            },
+            {
+              "name": "lastActivity",
+              "value": "={{$json.lastActivityAt}}"
+            },
+            {
+              "name": "postCount",
+              "value": "={{$json.postsCount}}"
+            },
+            {
+              "name": "commentCount",
+              "value": "={{$json.commentsCount}}"
+            },
+            {
+              "name": "lastLogin",
+              "value": "={{$json.lastLoginAt}}"
+            }
+          ],
+          "number": [
+            {
+              "name": "daysSinceActivity", 
+              "value": "={{Math.floor((DateTime.now() - DateTime.fromISO($json.lastActivityAt)) / (1000 * 60 * 60 * 24))}}"
+            },
+            {
+              "name": "daysSinceLogin",
+              "value": "={{Math.floor((DateTime.now() - DateTime.fromISO($json.lastLoginAt)) / (1000 * 60 * 60 * 24))}}"
+            }
+          ]
+        }
+      },
+      "name": "Calculate Activity Metrics",
+      "type": "n8n-nodes-base.set",
+      "position": [800, 300],
+      "id": "calculate-metrics"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.daysSinceActivity}}",
+              "value2": 3,
+              "operation": "largerEqual"
+            }
+          ]
+        }
+      },
+      "name": "Inactive for 3+ Days?",
+      "type": "n8n-nodes-base.if",
+      "position": [1000, 200],
+      "id": "check-inactive-3days"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.daysSinceActivity}}",
+              "value2": 7,
+              "operation": "largerEqual"
+            }
+          ]
+        }
+      },
+      "name": "Inactive for 7+ Days?",
+      "type": "n8n-nodes-base.if",
+      "position": [1000, 400],
+      "id": "check-inactive-7days"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.daysSinceActivity}}",
+              "value2": 14,
+              "operation": "largerEqual"
+            }
+          ]
+        }
+      },
+      "name": "Inactive for 14+ Days?",
+      "type": "n8n-nodes-base.if",
+      "position": [1000, 600],
+      "id": "check-inactive-14days"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create gentle, encouraging check-in messages for members who haven't been active for 3 days. Focus on support, not pressure. Offer specific help and remind them of community value."
+            },
+            {
+              "role": "user",
+              "message": "Create a gentle check-in message for {{$json.memberName}} who hasn't been active for {{$json.daysSinceActivity}} days. They are a {{$json.memberTier}} member. Make it:\n1. Warm and personal\n2. Understanding of busy schedules\n3. Specific offer to help\n4. Reminder of current focus (Week 1 if new, current challenge if established)\n5. Easy way to re-engage\n\nKeep it under 150 words and conversational."
+            }
+          ]
+        }
+      },
+      "name": "Generate 3-Day Check-in",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [1200, 200],
+      "id": "generate-3day-checkin"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create supportive re-engagement messages for members inactive for a week. Show understanding, offer specific help, and provide easy ways to jump back in."
+            },
+            {
+              "role": "user",
+              "message": "Create a supportive message for {{$json.memberName}} who hasn't been active for {{$json.daysSinceActivity}} days. They are a {{$json.memberTier}} member. Include:\n1. Understanding that life gets busy\n2. Brief recap of what they've missed\n3. Specific offer of 1-on-1 help if needed\n4. Easy 'quick win' activity to re-engage\n5. Community value reminder\n\nTone: Understanding but encouraging. Under 200 words."
+            }
+          ]
+        }
+      },
+      "name": "Generate 7-Day Re-engagement",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [1200, 400],
+      "id": "generate-7day-reengagement"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4", 
+        "messages": {
+          "messageType": "multipleMessages",
+          "multipleMessages": [
+            {
+              "role": "system",
+              "message": "You are the AI Automation Insiders Academy community manager. Create caring retention messages for members who've been inactive for 2+ weeks. Focus on understanding obstacles, offering personalized support, and providing easy pathways back."
+            },
+            {
+              "role": "user",
+              "message": "Create a caring retention message for {{$json.memberName}} who hasn't been active for {{$json.daysSinceActivity}} days. They are a {{$json.memberTier}} member. Include:\n1. Acknowledgment that something might be blocking them\n2. No judgment about absence\n3. Offer of personal call or support\n4. Summary of recent community wins to inspire\n5. Very easy first step to re-engage\n6. Reminder of their original goals\n\nTone: Caring, supportive, non-pushy. Under 250 words."
+            }
+          ]
+        }
+      },
+      "name": "Generate 14-Day Retention",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [1200, 600],
+      "id": "generate-14day-retention"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"recipientId\": \"{{$json.memberId}}\",\n  \"content\": \"{{$('Generate 3-Day Check-in').first().json.choices[0].message.content}}\"\n}",
+        "options": {}
+      },
+      "name": "Send 3-Day Check-in Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1400, 200],
+      "id": "send-3day-message"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST", 
+        "url": "https://www.skool.com/api/community/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"recipientId\": \"{{$json.memberId}}\",\n  \"content\": \"{{$('Generate 7-Day Re-engagement').first().json.choices[0].message.content}}\"\n}",
+        "options": {}
+      },
+      "name": "Send 7-Day Re-engagement Message",
+      "type": "n8n-nodes-base.httpRequest", 
+      "position": [1400, 400],
+      "id": "send-7day-message"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "nodeCredentialType": "skoolApi",
+        "requestMethod": "POST",
+        "url": "https://www.skool.com/api/community/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"recipientId\": \"{{$json.memberId}}\",\n  \"content\": \"{{$('Generate 14-Day Retention').first().json.choices[0].message.content}}\"\n}",
+        "options": {}
+      },
+      "name": "Send 14-Day Retention Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1400, 600],
+      "id": "send-14day-message"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "update",
+        "documentId": "{{$parameter.memberDatabaseSheetId}}",
+        "sheetName": "Members",
+        "columnToMatchOn": "Member ID",
+        "valueToMatchOn": "={{$json.memberId}}",
+        "valuesToSend": {
+          "specifyColumns": "defineBelow",
+          "columnsToSend": {
+            "values": [
+              {
+                "column": "Days Since Activity",
+                "value": "={{$json.daysSinceActivity}}"
+              },
+              {
+                "column": "Last Check-in",
+                "value": "={{DateTime.now().toISO()}}"
+              },
+              {
+                "column": "Check-in Type", 
+                "value": "3-Day Inactive"
+              },
+              {
+                "column": "Post Count",
+                "value": "={{$json.postCount}}"
+              },
+              {
+                "column": "Comment Count",
+                "value": "={{$json.commentCount}}"
+              },
+              {
+                "column": "Engagement Score",
+                "value": "={{$json.postCount + $json.commentCount}}"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Update Member Status (3-Day)",
+      "type": "n8n-nodes-base.googleSheets", 
+      "position": [1600, 200],
+      "id": "update-3day-status"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "update",
+        "documentId": "{{$parameter.memberDatabaseSheetId}}",
+        "sheetName": "Members",
+        "columnToMatchOn": "Member ID",
+        "valueToMatchOn": "={{$json.memberId}}",
+        "valuesToSend": {
+          "specifyColumns": "defineBelow",
+          "columnsToSend": {
+            "values": [
+              {
+                "column": "Days Since Activity",
+                "value": "={{$json.daysSinceActivity}}"
+              },
+              {
+                "column": "Last Check-in",
+                "value": "={{DateTime.now().toISO()}}"
+              },
+              {
+                "column": "Check-in Type",
+                "value": "7-Day Re-engagement"
+              },
+              {
+                "column": "Status",
+                "value": "At-Risk"
+              },
+              {
+                "column": "Post Count",
+                "value": "={{$json.postCount}}"
+              },
+              {
+                "column": "Comment Count", 
+                "value": "={{$json.commentCount}}"
+              },
+              {
+                "column": "Engagement Score",
+                "value": "={{$json.postCount + $json.commentCount}}"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Update Member Status (7-Day)",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1600, 400],
+      "id": "update-7day-status"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "update",
+        "documentId": "{{$parameter.memberDatabaseSheetId}}",
+        "sheetName": "Members",
+        "columnToMatchOn": "Member ID",
+        "valueToMatchOn": "={{$json.memberId}}",
+        "valuesToSend": {
+          "specifyColumns": "defineBelow",
+          "columnsToSend": {
+            "values": [
+              {
+                "column": "Days Since Activity",
+                "value": "={{$json.daysSinceActivity}}"
+              },
+              {
+                "column": "Last Check-in",
+                "value": "={{DateTime.now().toISO()}}"
+              },
+              {
+                "column": "Check-in Type",
+                "value": "14-Day Retention"
+              },
+              {
+                "column": "Status",
+                "value": "High-Risk"
+              },
+              {
+                "column": "Post Count",
+                "value": "={{$json.postCount}}"
+              },
+              {
+                "column": "Comment Count",
+                "value": "={{$json.commentCount}}"
+              },
+              {
+                "column": "Engagement Score",
+                "value": "={{$json.postCount + $json.commentCount}}"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Update Member Status (14-Day)", 
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1600, 600],
+      "id": "update-14day-status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.memberTier}}",
+              "value2": "VIP",
+              "operation": "equal"
+            }
+          ]
+        }
+      },
+      "name": "Is VIP Member?",
+      "type": "n8n-nodes-base.if",
+      "position": [1400, 800],
+      "id": "check-vip-member"
+    },
+    {
+      "parameters": {
+        "fromEmail": "community@butleraiautomation.com",
+        "toEmail": "admin@butleraiautomation.com",
+        "subject": "🚨 VIP Member At-Risk Alert - {{$json.memberName}}",
+        "message": "PRIORITY ALERT: VIP Member Needs Attention\n\nMember Details:\n- Name: {{$json.memberName}}\n- Email: {{$json.memberEmail}}\n- Tier: {{$json.memberTier}}\n- Days Inactive: {{$json.daysSinceActivity}}\n- Last Activity: {{$json.lastActivity}}\n- Posts: {{$json.postCount}}\n- Comments: {{$json.commentCount}}\n\nRecommended Actions:\n1. Personal outreach within 24 hours\n2. Offer 1-on-1 support call\n3. Identify specific blockers\n4. Provide personalized re-engagement plan\n\nMember Profile: [View in Skool]\nActivity History: [Check Analytics]\n\n— AI Automation Insiders Academy Alert System",
+        "options": {}
+      },
+      "name": "Send VIP Alert to Admin",
+      "type": "n8n-nodes-base.emailSend",
+      "position": [1600, 800],
+      "id": "send-vip-alert"
+    }
+  ],
+  "connections": {
+    "Weekly Check Trigger (Monday 9 AM)": {
+      "main": [
+        [
+          {
+            "node": "Get All Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Members": {
+      "main": [
+        [
+          {
+            "node": "Get Member Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Member Activity": {
+      "main": [
+        [
+          {
+            "node": "Calculate Activity Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Activity Metrics": {
+      "main": [
+        [
+          {
+            "node": "Inactive for 3+ Days?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Inactive for 7+ Days?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Inactive for 14+ Days?",
+            "type": "main", 
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inactive for 3+ Days?": {
+      "main": [
+        [
+          {
+            "node": "Generate 3-Day Check-in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inactive for 7+ Days?": {
+      "main": [
+        [
+          {
+            "node": "Generate 7-Day Re-engagement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inactive for 14+ Days?": {
+      "main": [
+        [
+          {
+            "node": "Generate 14-Day Retention",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate 3-Day Check-in": {
+      "main": [
+        [
+          {
+            "node": "Send 3-Day Check-in Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate 7-Day Re-engagement": {
+      "main": [
+        [
+          {
+            "node": "Send 7-Day Re-engagement Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate 14-Day Retention": {
+      "main": [
+        [
+          {
+            "node": "Send 14-Day Retention Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 3-Day Check-in Message": {
+      "main": [
+        [
+          {
+            "node": "Update Member Status (3-Day)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 7-Day Re-engagement Message": {
+      "main": [
+        [
+          {
+            "node": "Update Member Status (7-Day)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is VIP Member?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 14-Day Retention Message": {
+      "main": [
+        [
+          {
+            "node": "Update Member Status (14-Day)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is VIP Member?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is VIP Member?": {
+      "main": [
+        [
+          {
+            "node": "Send VIP Alert to Admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {},
+  "staticData": {},
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "butler-progress-tracking", 
+      "name": "AI Automation Insiders Academy Progress Tracking"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
